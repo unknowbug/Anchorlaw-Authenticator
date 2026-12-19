@@ -126,6 +126,9 @@ struct Index {
   @State l2NewPass: string = '';
   @State l2RecoveryInput: string = '';
   @State cloudL2Pending: boolean = false;
+  @State l2Ack: boolean = false;
+  @State l2Editing: boolean = false;
+  @State l2CloseAsk: boolean = false;
   @State antiPeepEnabled: boolean = false;
   @State plusMenuOpen: boolean = false;
   @State dlgOpen: boolean = false;
@@ -1355,13 +1358,17 @@ struct Index {
     } else if (a === 'l2_enable') {
       this.enableL2();
     } else if (a === 'l2_disable') {
-      this.disableL2();
+      if (this.l2Pass.length === 0) {
+        this.l2CloseAsk = true;
+      } else {
+        this.disableL2();
+      }
     }
   }
 
   private confirmEnableL2(): void {
-    this.openDialog('启用云端备份加密（L2）？',
-      '启用后，华为账号云空间的备份会用你的口令再加密一层，服务端无法解密。\n恢复备份时若口令遗失将无法恢复云端备份（恢复码可代替）；恢复码也遗失则永久无法恢复。',
+    this.openDialog('启用隐私口令（L2）？',
+      '启用后，华为账号云空间的备份会用隐私口令再加密一层。\n恢复备份时，如果隐私口令遗失，将无法恢复云端备份中的 2FA 数据。\n恢复码可代替口令；恢复码也遗失则永久无法恢复。\n下次上传将覆盖云端现有备份并标记为 L2。',
       '继续', 'l2_enable', false);
   }
 
@@ -1550,8 +1557,8 @@ struct Index {
               this.page = 'settings';
             }
           })
-        Text('隐私口令（L2）').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 })
-      }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
+        Text(this.l2Enabled ? '隐私口令（L2）' : '设置隐私口令').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 })
+      }.width('100%').padding({ left: 16, right: 16, top: 10, bottom: 6 }).height(56).alignItems(VerticalAlign.Center)
 
       if (this.l2Recovery.length > 0) {
         Column() {
@@ -1576,40 +1583,110 @@ struct Index {
             .enabled(!this.l2Busy).onClick(() => { this.unlockCloudL2(); })
         }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
       } else if (!this.l2Enabled) {
+        Scroll() {
+          Column() {
+            Text('启用后，云端备份会用你设置的口令再加密一层；服务端无法解密。')
+              .fontSize(14).fontColor('#5E6670').width('100%')
+            Text('口令').fontSize(13).fontColor('#5E6670').width('100%').margin({ top: 20 })
+            TextInput({ placeholder: '至少 10 位', text: $$this.l2Pass })
+              .type(InputType.Password).onChange((v: string) => { this.l2Pass = v; })
+              .width('100%').height(44).margin({ top: 6 }).backgroundColor('#FFFFFF').borderRadius(12)
+            Text('确认口令').fontSize(13).fontColor('#5E6670').width('100%').margin({ top: 14 })
+            TextInput({ placeholder: '再次输入口令', text: $$this.l2Pass2 })
+              .type(InputType.Password).onChange((v: string) => { this.l2Pass2 = v; })
+              .width('100%').height(44).margin({ top: 6 }).backgroundColor('#FFFFFF').borderRadius(12)
+            Text('至少 10 位；简单或重复口令会被拒绝（如 1234567890、aaaaaaaaaa）')
+              .fontSize(12).fontColor('#8A9099').width('100%').margin({ top: 8 })
+            Row() {
+              Checkbox().select(this.l2Ack).selectedColor('#0A59F7').width(20).height(20)
+                .onChange((v: boolean) => { this.l2Ack = v; })
+              Text('我已知晓：恢复备份时，隐私口令遗失将无法恢复云端备份；恢复码可代替口令，恢复码也遗失则永久无法恢复。')
+                .fontSize(12).fontColor('#5E6670').layoutWeight(1).margin({ left: 8 })
+            }.width('100%').margin({ top: 16 }).alignItems(VerticalAlign.Top)
+            if (this.l2Error.length > 0) {
+              Text(this.l2Error).fontSize(12).fontColor('#E84026').width('100%').margin({ top: 8 })
+            }
+          }.width('100%').padding({ left: 16, right: 16 })
+        }.layoutWeight(1)
+
+        Button(this.l2Busy ? '处理中…' : '下一步').width('92%').height(48).borderRadius(24).fontSize(17).fontWeight(FontWeight.Medium)
+          .margin({ bottom: 16 }).enabled(!this.l2Busy)
+          .onClick(() => {
+            this.l2Error = '';
+            if (!this.l2Ack) { this.l2Error = '请先勾选「我已知晓」'; return; }
+            if (this.l2Pass !== this.l2Pass2) { this.l2Error = '两次输入不一致'; return; }
+            this.confirmEnableL2();
+          })
+      } else if (!this.l2Unlocked) {
         Column() {
-          Text('启用后，云端备份会用口令再加密一层；服务端无法解密。').fontSize(13).fontColor('#5E6670')
-          TextInput({ placeholder: '口令（至少 10 位）', text: $$this.l2Pass })
-            .type(InputType.Password).onChange((v: string) => { this.l2Pass = v; }).margin({ top: 16 })
-          TextInput({ placeholder: '确认口令', text: $$this.l2Pass2 })
-            .type(InputType.Password).onChange((v: string) => { this.l2Pass2 = v; }).margin({ top: 10 })
+          Text('云端备份使用隐私口令再加密一层；服务端无法解密。').fontSize(14).fontColor('#5E6670').width('100%')
+          TextInput({ placeholder: '输入隐私口令', text: $$this.l2Pass })
+            .type(InputType.Password).onChange((v: string) => { this.l2Pass = v; })
+            .width('100%').height(44).margin({ top: 16 }).backgroundColor('#FFFFFF').borderRadius(12)
           if (this.l2Error.length > 0) {
-            Text(this.l2Error).fontSize(12).fontColor('#E84026').margin({ top: 8 })
+            Text(this.l2Error).fontSize(12).fontColor('#E84026').width('100%').margin({ top: 8 })
           }
-          Button(this.l2Busy ? '处理中…' : '启用隐私口令').width('100%').margin({ top: 20 })
-            .enabled(!this.l2Busy).onClick(() => { this.confirmEnableL2(); })
+          Button(this.l2Busy ? '处理中…' : '解锁').width('100%').height(48).borderRadius(24).margin({ top: 16 })
+            .enabled(!this.l2Busy).onClick(() => { this.unlockL2(); })
+          TextInput({ placeholder: '或输入 32 位恢复码', text: $$this.l2RecoveryInput })
+            .onChange((v: string) => { this.l2RecoveryInput = v; }).width('100%').height(44).margin({ top: 12 }).backgroundColor('#FFFFFF').borderRadius(12)
+          Button('使用恢复码解锁').width('100%').height(44).margin({ top: 8 }).onClick(() => { this.unlockL2ByRecovery(); })
         }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
+
+        Text('修改口令后，旧恢复码作废。关闭 L2 前需要输入当前口令；关闭后下一次上传将用 L1。')
+          .fontSize(12).fontColor('#8A9099').width('100%').padding({ left: 16, right: 16, top: 8 })
+        Text('关闭 L2').fontSize(15).fontColor('#E84026').width('100%').textAlign(TextAlign.Center).margin({ top: 16 })
+          .onClick(() => {
+            this.openDialog('关闭隐私口令（L2）？', '关闭前需要输入当前口令。关闭后下一次上传将用 L1。', '继续', 'l2_disable', true);
+          })
       } else {
         Column() {
-          Text('L2 云端备份加密已开启').fontSize(16).fontWeight(FontWeight.Medium).fontColor('#182431')
-          TextInput({ placeholder: '输入隐私口令解锁备份', text: $$this.l2Pass })
-            .type(InputType.Password).onChange((v: string) => { this.l2Pass = v; }).margin({ top: 16 })
-          if (this.l2Error.length > 0) {
-            Text(this.l2Error).fontSize(12).fontColor('#E84026').margin({ top: 8 })
-          }
-          Button(this.l2Unlocked ? '已解锁（会话中）' : (this.l2Busy ? '处理中…' : '解锁')).width('100%').margin({ top: 16 })
-            .enabled(!this.l2Busy).onClick(() => { this.unlockL2(); })
-          TextInput({ placeholder: '或输入 32 位恢复码解锁', text: $$this.l2RecoveryInput })
-            .onChange((v: string) => { this.l2RecoveryInput = v; }).margin({ top: 12 })
-          Button('使用恢复码解锁').width('100%').margin({ top: 8 }).onClick(() => { this.unlockL2ByRecovery(); })
-          if (this.l2Unlocked) {
+          Text('云端备份使用隐私口令再加密一层；服务端无法解密。').fontSize(14).fontColor('#5E6670').width('100%')
+          Column() {
+            Row() {
+              Text('状态').fontSize(15).fontColor('#5E6670')
+              Blank()
+              Text('已开启').fontSize(15).fontColor('#182431')
+            }.width('100%').height(48).alignItems(VerticalAlign.Center)
+            Divider().color('#E5E7EA')
+            Row() {
+              Text('云端备份').fontSize(15).fontColor('#5E6670')
+              Blank()
+              Text('L2（需口令）').fontSize(15).fontColor('#182431')
+            }.width('100%').height(48).alignItems(VerticalAlign.Center)
+            Divider().color('#E5E7EA')
+            Row() {
+              Text('上次修改').fontSize(15).fontColor('#5E6670')
+              Blank()
+              Text(this.backupTimeLabel().replace('上次成功 ', '')).fontSize(15).fontColor('#182431')
+            }.width('100%').height(48).alignItems(VerticalAlign.Center)
+          }.width('100%').backgroundColor('#FFFFFF').borderRadius(18).padding({ left: 16, right: 16 }).margin({ top: 16 })
+
+          Button(this.l2Editing ? '取消修改' : '修改口令').width('100%').height(48).borderRadius(24).margin({ top: 20 })
+            .onClick(() => { this.l2Editing = !this.l2Editing; })
+          if (this.l2Editing) {
             TextInput({ placeholder: '新口令（至少 10 位）', text: $$this.l2NewPass })
-              .type(InputType.Password).onChange((v: string) => { this.l2NewPass = v; }).margin({ top: 20 })
-            Button('修改口令').width('100%').margin({ top: 8 }).onClick(() => { this.changeL2Pass(); })
+              .type(InputType.Password).onChange((v: string) => { this.l2NewPass = v; })
+              .width('100%').height(44).margin({ top: 12 }).backgroundColor('#FFFFFF').borderRadius(12)
+            Button('确认修改').width('100%').height(48).borderRadius(24).margin({ top: 10 })
+              .onClick(() => { this.changeL2Pass(); this.l2Editing = false; })
           }
-          Button('关闭 L2').width('100%').margin({ top: 20 }).backgroundColor('#FFFFFF').fontColor('#E84026')
+          if (this.l2Error.length > 0) {
+            Text(this.l2Error).fontSize(12).fontColor('#E84026').width('100%').margin({ top: 8 })
+          }
+          Text('关闭 L2').fontSize(15).fontColor('#E84026').width('100%').textAlign(TextAlign.Center).margin({ top: 16 })
             .onClick(() => {
-              this.openDialog('关闭隐私口令（L2）？', '关闭前需输入当前口令。关闭后之后上传走 L1；云端现有 L2 备份在下次覆盖前仍需口令；恢复码作废。', '继续', 'l2_disable', true);
+              this.openDialog('关闭隐私口令（L2）？', '关闭前需要输入当前口令。关闭后下一次上传将用 L1。', '继续', 'l2_disable', true);
             })
+          if (this.l2CloseAsk) {
+            TextInput({ placeholder: '当前口令', text: $$this.l2Pass })
+              .type(InputType.Password).onChange((v: string) => { this.l2Pass = v; })
+              .width('100%').height(44).margin({ top: 10 }).backgroundColor('#FFFFFF').borderRadius(12)
+            Button('确认关闭').width('100%').height(44).margin({ top: 8 })
+              .onClick(() => { this.disableL2(); })
+          }
+          Text('修改口令后，旧恢复码作废。关闭 L2 前需要输入当前口令；关闭后下一次上传将用 L1。')
+            .fontSize(12).fontColor('#8A9099').width('100%').margin({ top: 16 })
         }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
       }
     }.width('100%').height('100%').backgroundColor('#F1F3F5')
