@@ -43,7 +43,7 @@
 | 26_AntiPeep_Mask | 鸿蒙防窥保护命中：检测到他人注视屏幕 → 隐藏二维码蒙层 |
 | 27_SuperPrivacyNotice | 超级隐私模式开启：相机不可用 → 扫码不可用提示（手动输入仍可用） |
 | 28_L2Enabled | L2 已启用状态页（修改口令 / 关闭 L2） |
-| 29_L2DisableConfirm | 关闭 L2 确认（高敏条目降级、云端 L2 备份失效、恢复码作废） |
+| 29_L2DisableConfirm | 关闭 L2 确认（之后上传走 L1；现有 L2 云备份在下次覆盖前仍需口令；恢复码作废） |
 | 30_RecoveryCodeEntry | 用恢复码解锁 |
 | 32_About | 关于验证器 |
 | 33_PrivacyPolicy | 隐私政策正文 |
