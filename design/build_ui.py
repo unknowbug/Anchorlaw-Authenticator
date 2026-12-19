@@ -653,7 +653,7 @@ def screen_backup_logged_out(p):
     ch.append(R(16, 322, W - 32, 56, p["surface"], r=18))
     ch.append(T(32, 340, "云端备份", 14, p["t1"]))
     ch.append(T(180, 340, "—", 12, p["t2"], w=148, align="right"))
-    ch.append(T(20, 400, "软件设计：不会自动上传。服务器只保留一份备份；手动上传前会检查云端，已有备份时询问是否覆盖。仅当本机没有任何条目且已登录时，才会自动下载云端备份。",
+    ch.append(T(20, 400, "软件设计：不会自动上传。服务器只保留一份备份；手动上传前会检查云端，已有备份时询问是否覆盖。仅当本机没有任何条目且已登录时，才会自动下载云端备份。本应用不接入系统云备份，系统备份不会带走验证码。",
                 12, p["t3"], w=W - 40, lh=18))
     return ch
 
@@ -683,7 +683,7 @@ def screen_backup_logged_in(p, has_backup=False, local_count=3):
                 weight=FONT_SEMI, w=W - 64, align="center"))
     if has_backup:
         ch.append(T(0, 418, "从云端恢复（覆盖本机）", 13, p["danger"], w=W, align="center"))
-    ch.append(T(20, 470, "不会自动上传。上传或恢复前都会先确认覆盖。仅当本机为空且已登录时自动下载云端备份。",
+    ch.append(T(20, 470, "不会自动上传。上传或恢复前都会先确认覆盖。仅当本机为空且已登录时自动下载云端备份。本应用不接入系统云备份。",
                 12, p["t3"], w=W - 40, lh=18))
     return ch
 
@@ -789,6 +789,22 @@ def screen_transfer_qr(p):
     return ch
 
 
+def screen_super_privacy(p):
+    """超级隐私模式开启：相机不可用 → 扫码不可用提示。"""
+    ch = status_bar(p)
+    ch += icon_back(16, 50, p["t1"])
+    ch.append(T(48, 50, "扫描二维码导入", 20, p["t1"], weight=FONT_SEMI))
+    ch.append(R(16, 110, W - 32, 112, p["warn_tint"], r=18))
+    ch.append(T(32, 128, "超级隐私模式已开启", 15, p["warn"], weight=FONT_SEMI))
+    ch.append(T(32, 152, "相机不可用，扫码功能暂不可用。", 12, p["t2"]))
+    ch.append(T(32, 174, "请到「设置 > 隐私和安全 > 超级隐私模式」关闭后重试。", 12, p["t2"], w=W - 64, lh=18))
+    ch.append(T(0, 246, "重新检测", 14, p["brand"], w=W, align="center"))
+    ch.append(R(16, 300, W - 32, 96, p["surface"], r=18))
+    ch.append(T(32, 320, "仍可手动输入密钥", 15, p["t1"], weight=FONT_SEMI))
+    ch.append(T(32, 346, "在「+ → 手动输入密钥」中添加账户", 12, p["t2"]))
+    return ch
+
+
 def screen_antipeep_mask(p):
     """防窥保护（dlpAntiPeep）检测到窥视时：隐藏敏感内容。"""
     ch = screen_transfer_qr(p)
@@ -868,6 +884,7 @@ SCREENS = [
     ("24_DataConflict", lambda p: screen_data_conflict(p), LIGHT),
     ("25_CloudRestoreConfirm", lambda p: screen_cloud_restore_confirm(p), LIGHT),
     ("26_AntiPeep_Mask", lambda p: screen_antipeep_mask(p), LIGHT),
+    ("27_SuperPrivacyNotice", lambda p: screen_super_privacy(p), LIGHT),
 ]
 
 

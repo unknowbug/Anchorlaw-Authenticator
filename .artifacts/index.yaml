@@ -86,3 +86,9 @@ entries:
     status: draft
     target_module: unassigned
     note: 'HarmonyOS 安全能力清点：可直接采用 / 可选 / 不采用（含 setWindowPrivacyMode、dlpAntiPeep、superPrivacyMode、ASSET、HUKS、SafetyDetect 等）'
+  - id: 'ui-design:mockups-v0.12'
+    path: '../../design/README.md'
+    kind: mockup
+    status: draft
+    target_module: unassigned
+    note: 'UI 稿 v0.12：新增超级隐私模式提示页（27）；备份页说明加「不接入系统云备份」'

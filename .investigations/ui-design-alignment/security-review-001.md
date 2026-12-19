@@ -66,6 +66,26 @@
 
 参考：华为开发者文档 [DlpAntiPeep（防窥保护）](https://developer.huawei.com/consumer/cn/doc/doccenter-references/api/devicesecurity-dlpantipeep-api)、[防窥保护最佳实践](https://developer.huawei.com/consumer/cn/doc/doccenter-advanced-features/bpta-antipeep-protection)。
 
+### 4.3 剪贴板（TOTP 码复制）
+
+- 官方 `@ohos.pasteboard` 文档里 `PasteDataProperty` 只有 additions / mimeTypes / tag / timestamp / localOnly / shareOption；**未见「敏感内容 2 分钟自动清除」的公开字段或开关**（论坛有「API 12 起敏感内容 2 分钟后自动过期」的说法，未在官方接口文档中找到对应属性，**不作为设计依赖**）。
+- 系统组件提供主动清理接口：`SystemPasteboard.clearData()`（API 9+）、`clearDataSync()`（API 11+）。**据此做 30 秒主动清**：复制码后 30 秒调用系统剪贴板的 `clearDataSync()` 清空（不是自己另存一份再删，而是直接清系统剪贴板）。若剪贴板内容已被用户换掉，清空会影响别人内容 → 实现时先校验剪贴板内容/来源（`getDataSource()`、`timestamp`）仍属于本次写入再清；取不到就只记录不贸然清（实现阶段确认读取权限行为）。
+- 不使用 `ShareOption.INAPP`（TOTP 码要粘到浏览器/其他 App）。
+- 不写日志；不把码值放入任何持久化状态。
+
+### 4.4 超级隐私模式（`superPrivacyMode`）
+
+- 来源：`@kit.DeviceSecurityKit` → `superPrivacyMode`；系统一键关闭位置/相机/麦克风；需设备存在该选项（设置 > 隐私和安全 > 超级隐私模式）。
+- App 行为：查询并订阅状态；**开启时在需要相机的页面**（添加扫码、转移账户扫码导入）显示提示条「超级隐私模式已开启：相机不可用，扫码功能暂不可用。请到系统设置中关闭后重试」（见 27_SuperPrivacyNotice），并禁用扫码按钮；手动输入密钥不受影响。
+- 不主动要求关闭、不引导去改系统设置（只提示路径）。
+
+### 4.5 HUKS 密钥证明（云端备份后端校验）
+
+- 上传备份时，客户端把 HUKS 生成的**密钥证明证书链**（根 CA → 设备 CA → 设备证书 → 密钥证书）连同一次性 challenge 一并提交。
+- 服务端必须校验：证书链到华为根 CA 的合法性；challenge 与本次请求一致（防重放）；证书里的应用 ID = 本应用；密钥用途/部件为 HUKS；证书未过期/未吊销。
+- 校验失败 → 拒绝接受上传（以及拒绝下发 DEK/备份）；客户端提示失败原因类别（不泄露内部细节）。
+- 注意：证书链校验必须在服务端做（根 CA 校验），客户端自校验无意义。
+
 ## 5. 云备份规则（按产品决定）
 
 1. 云端只允许**一份备份实体**。
@@ -75,6 +95,8 @@
 5. 本机已有条目 → 不自动下载；云端备份只可手动覆盖上传。
 6. 退出登录 → 清除本地 DEK（沿用原设计），云端备份保留。
 7. V1 **不提供本地导出/导入文件**（砍掉原 §7.2 / ExportImportPage 的 L1 本地导出口径）——迁移只走二维码。
+8. **不接入系统云备份**：不声明 `BackupExtensionAbility`（否则系统云备份会自动带走应用数据，违反「只保留一份备份实体 / 从不自动上传」）。软件说明（隐私政策/关于）中明确写出：「本应用不参与系统云备份与系统换机备份；系统备份不会带走你的验证码。请使用本应用的华为账号云备份（手动上传）或转移账户二维码。」
+9. 对照参考：Google Authenticator（Android）允许 Android Auto Backup 备份**非密钥的偏好字段**，但 TOTP 数据不走 AAB（不进入系统自动备份），TOTP 只走它自己的 Google 账号同步 / Transfer accounts 二维码；我们选择完全不接入系统备份（更严格）并在说明中告知。
 
 ## 6. 展示页验收清单（实现阶段逐条验证）
 

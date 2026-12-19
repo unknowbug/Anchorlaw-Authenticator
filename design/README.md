@@ -1,4 +1,4 @@
-# UI 设计稿 v0.11（FigCraft）
+# UI 设计稿 v0.12（FigCraft）
 
 产品英文名：**Anchorlaw-Authenticator**（中文暂用「AA 验证器」）。主界面沿用微软验证器的卡片列表骨架，配色为项目 token（鸿蒙蓝 #0A59F7）。
 
@@ -6,7 +6,7 @@
 
 | 路径 | 说明 |
 |---|---|
-| `figcraft/Anchorlaw-Authenticator-v0.11.figcraft` | 设计源文件（26 个画板，可在 FigCraft 桌面端打开继续编辑；副本在 ~/Documents/） |
+| `figcraft/Anchorlaw-Authenticator-v0.12.figcraft` | 设计源文件（27 个画板，可在 FigCraft 桌面端打开继续编辑；副本在 ~/Documents/） |
 | `scripts/screens.json` | FigCraft 命令脚本（由 `build_ui.py` 生成） |
 | `build_ui.py` | 生成器：改布局/文案后重跑 |
 | `exports/*.png` | 每个画板一张 360×800 渲染图 |
@@ -42,6 +42,7 @@
 | 24_DataConflict | 登录后本机有条目 + 云端有备份：数据对照提醒窗（不会自动合并/覆盖；保持本机 / 用云端覆盖） |
 | 25_CloudRestoreConfirm | 从云端恢复覆盖本机的二次确认（列出将被替换的条目数与时间） |
 | 26_AntiPeep_Mask | 鸿蒙防窥保护命中：检测到他人注视屏幕 → 隐藏二维码蒙层 |
+| 27_SuperPrivacyNotice | 超级隐私模式开启：相机不可用 → 扫码不可用提示（手动输入仍可用） |
 
 ## 关键规则（本稿已画进图里）
 
@@ -53,6 +54,9 @@
 - **迁移**：Google 兼容迁移二维码（otpauth-migration）+ 单条 otpauth://；V1 不做本地文件导出导入。
 - **二维码展示页**：强制系统 PIN 认证后才生成；`setWindowPrivacyMode(true)`（需 `ohos.permission.PRIVACY_WINDOW`）成功后才渲染；**不设倒计时自动关闭**（与 Google/Microsoft 验证器一致），离开/切后台/锁屏立即失效；不落盘、不进剪贴板、不写日志。
 - **防窥保护**：`@kit.DeviceSecurityKit` 的 `dlpAntiPeep`（系统前置摄像头感知，需用户在系统设置开启、仅部分设备支持）；检测到窥视 → 立即蒙层隐藏敏感内容（二维码/码/恢复码/口令）；不支持时不显示该 chip、正常展示。
+- **剪贴板**：复制 TOTP 码后 30 秒用系统剪贴板 `clearData/clearDataSync` 主动清空（先校验仍为本应用写入的内容）；不做自建存储。
+- **超级隐私模式**：订阅 `superPrivacyMode` 状态；开启时扫码相关页面显示「相机不可用」提示条（27_SuperPrivacyNotice）。
+- **云端备份后端校验**：上传/下发时服务端校验 HUKS 密钥证明证书链 + challenge + 应用 ID；不接入系统云备份（不声明 BackupExtensionAbility），在软件说明中明确告知。
 
 安全审查：`.investigations/ui-design-alignment/security-review-001.md`
 
@@ -61,9 +65,9 @@
 ```bash
 python3 design/build_ui.py
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  run design/scripts/screens.json --out design/figcraft/Anchorlaw-Authenticator-v0.11.figcraft
+  run design/scripts/screens.json --out design/figcraft/Anchorlaw-Authenticator-v0.12.figcraft
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/Anchorlaw-Authenticator-v0.11.figcraft
+  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/Anchorlaw-Authenticator-v0.12.figcraft
 ```
 
 ## 设计 token
