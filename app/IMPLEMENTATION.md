@@ -51,3 +51,21 @@
 - L2：启用→恢复码→上传→删除本机数据→恢复(L2需口令)；错口令；恢复码解锁；修改口令；关闭 L2。
 - 安全：截屏/录屏受限；防窥 HIDE 蒙层；超级隐私模式提示；退后台锁定与宽限期。
 - 迁移：生成 QR → Google Authenticator 扫码导入 → 核对 6 位码；反向 Google 导出 → 本 App 扫码导入。
+
+## 交付阶段更新（Round 20 之后）
+
+已补齐（相对上文「未完成」表的变化）：
+- 门控：认证成功前不加载条目；Gate 自动拉起一次认证 + 「重新检测认证方式」。
+- 云端破坏性操作（覆盖上传/覆盖本机/删除云端）确认后走系统身份验证；转移二维码生成前 PIN-only 验证 + 审计留痕。
+- 宽限期基于 `pendingLockAt`（回前台未过期取消待锁）。
+- L2：`unlockFromBlock/adoptBlock`（新设备用云端容器 l2 块解锁恢复）、启用确认框、关闭前真正校验当前口令、失败退避、修改口令提示覆盖。
+- 迁移：singular 字段首值生效、未预期 query 参数拒绝、超长条目跳过计数、批次去重（内存）。
+- 单条 otpauth:// 二维码页、相册选图 detectBarcode、关于与隐私政策页、防窥 chip、全局崩溃日志（filesDir/crash.log）。
+- 隐私模式失败 fail-closed；恢复码展示临时允许截屏（await 成功才恢复）。
+
+仍阻塞交付（环境依赖）：
+1. 真实 Account Kit / CloudFoundationKit 后端与 KMS 托管 `backup_dek_L1`（当前 StubCloudTransport + dev L1 key，仅开发模拟）。
+2. HUKS 用户认证访问控制（HUKS_TAG_USER_AUTH_TYPE / AUTH_TOKEN）与 HUKS 密钥证明 + 服务端校验未实现。
+3. 存储仍为 Preferences 加密 JSON（非 RelationalStore 表）。
+4. 真机验证：`hdc list targets` 为空；Emulator 镜像未下载；无签名配置（unsigned HAP 不能安装）。
+5. 页面级隐私矩阵/防窥精细控制、部分低优先 UI 细节、弱口令黑名单扩充、设备端自动化测试未完成。
