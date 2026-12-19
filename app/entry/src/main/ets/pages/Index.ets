@@ -1676,6 +1676,19 @@ struct Index {
     this.l2RecoveryInput = '';
   }
 
+  private async ackRecoveryAndUpload(): Promise<void> {
+    const ok = await SystemSecurity.setPrivacyMode(getContext(this) as common.UIAbilityContext, true);
+    if (!ok) {
+      promptAction.showToast({ message: '隐私保护模式未能恢复，已锁定' });
+      this.lockNow();
+      return;
+    }
+    this.l2Recovery = '';
+    this.page = 'backup';
+    await this.refreshBackupMeta();
+    this.authThen(this.cloudAuthTypes(), () => { this.doUpload(true); });
+  }
+
   private async ackRecovery(goSettings: boolean): Promise<void> {
     this.l2Recovery = '';
     const ok = await SystemSecurity.setPrivacyMode(getContext(this) as common.UIAbilityContext, true);
@@ -1786,6 +1799,8 @@ struct Index {
           Text(this.l2Recovery).fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431')
             .margin({ top: 24, bottom: 24 })
           Button('我已抄写并妥善保存').onClick(() => { this.ackRecovery(true); })
+          Button('抄写后立即上传覆盖云端').backgroundColor('#E7F0FF').fontColor('#0A59F7').margin({ top: 10 })
+            .onClick(() => { this.ackRecoveryAndUpload(); })
         }.width('100%').padding(24).alignItems(HorizontalAlign.Start)
       } else if (!this.l2Enabled && this.cloudL2Pending) {
         Column() {
