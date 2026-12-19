@@ -6,7 +6,7 @@ import { scanBarcode, scanCore } from '@kit.ScanKit';
 import { util } from '@kit.ArkTS';
 import { VaultStore } from '../service/vault-store';
 import { KeyManager } from '../service/key-manager';
-import { TotpItem, AppSettings, defaultSettings } from '../model/types';
+import { TotpItem, AppSettings, defaultSettings, OtpAlgorithm } from '../model/types';
 import { generateTotp, remainingSeconds, decodeBase32, encodeBase32 } from '../core/totp';
 import { hmacFn, randomBytes } from '../core/crypto-harmony';
 import { L2Service } from '../service/l2-service';
@@ -65,6 +65,9 @@ struct Index {
   @StorageLink('aa.fgSignal') @Watch('onFgSignal') fgSignal: number = 0;
   @State l2NewPass: string = '';
   @State l2RecoveryInput: string = '';
+  @State fAlgorithm: OtpAlgorithm = 'SHA1';
+  @State fDigits: number = 6;
+  @State fPeriod: string = '30';
   private store: VaultStore | null = null;
   private keys: KeyManager | null = null;
   private l2: L2Service | null = null;
@@ -74,6 +77,7 @@ struct Index {
   private superPriv: SuperPrivacyMonitor = new SuperPrivacyMonitor();
   private backup: BackupController | null = null;
   private graceTimer: number = -1;
+  private pendingLockAt: number = 0;
   private timer: number = -1;
 
   aboutToAppear(): void {
@@ -91,6 +95,10 @@ struct Index {
   }
 
   private async boot(): Promise<void> {
+    // 认证前不加载任何条目/设置/密钥。
+  }
+
+  private async loadVaultData(): Promise<void> {
     if (this.store === null) return;
     this.items = await this.store.loadItems();
     this.settings = await this.store.loadSettings();
@@ -130,6 +138,13 @@ struct Index {
       }
     }
     this.codes = list;
+  }
+
+  private groupCode(code: string, digits: number): string {
+    if (code.length !== digits) return code;
+    if (digits === 6) return code.substring(0, 3) + ' ' + code.substring(3);
+    if (digits === 8) return code.substring(0, 4) + ' ' + code.substring(4);
+    return code;
   }
 
   private codeFor(id: string): string {
@@ -313,6 +328,15 @@ struct Index {
 
   private async addItem(): Promise<void> {
     this.formError = '';
+    const periodNum = Number(this.fPeriod);
+    if (!Number.isInteger(periodNum) || periodNum < 15 || periodNum > 120) {
+      this.formError = '周期需为 15–120 之间的整数';
+      return;
+    }
+    if (this.fDigits !== 6 && this.fDigits !== 8) {
+      this.formError = '仅支持 6 或 8 位验证码';
+      return;
+    }
     const secret = this.fSecret.replace(/\s/g, '').toUpperCase();
     try {
       const bytes = decodeBase32(secret);
@@ -332,7 +356,8 @@ struct Index {
     }
     const item: TotpItem = {
       id: id, issuer: this.fIssuer.trim(), account: this.fAccount.trim(), secret: secret,
-      algorithm: 'SHA1', digits: 6, period: 30, sortOrder: maxOrder + 1, createdAt: ts, updatedAt: ts,
+      algorithm: this.fAlgorithm, digits: this.fDigits === 8 ? 8 : 6, period: periodNum,
+      sortOrder: maxOrder + 1, createdAt: ts, updatedAt: ts,
     };
     const next = this.items.concat([item]);
     this.items = next;
@@ -468,28 +493,78 @@ struct Index {
 
   private async onUnlocked(): Promise<void> {
     const ctx = getContext(this) as common.UIAbilityContext;
-    await SystemSecurity.setPrivacyMode(ctx, true);
+    const ok = await SystemSecurity.setPrivacyMode(ctx, true);
+    if (!ok) {
+      this.locked = true;
+      this.gateError = '无法开启隐私保护模式，已保持锁定';
+      return;
+    }
+    await this.loadVaultData();
     await this.antiPeep.start((hidden: boolean) => { this.antiPeepHidden = hidden; });
     await this.superPriv.start((on: boolean) => { this.superPrivacyOn = on; });
   }
 
+  private async authThen(types: userAuth.UserAuthType[], action: () => void): Promise<void> {
+    try {
+      let level = userAuth.AuthTrustLevel.ATL4;
+      let ok = false;
+      const lvls: userAuth.AuthTrustLevel[] = [
+        userAuth.AuthTrustLevel.ATL4, userAuth.AuthTrustLevel.ATL3,
+        userAuth.AuthTrustLevel.ATL2, userAuth.AuthTrustLevel.ATL1,
+      ];
+      for (const lv of lvls) {
+        for (const t of types) {
+          if (this.available(t, lv)) { level = lv; ok = true; break; }
+        }
+        if (ok) break;
+      }
+      if (!ok) { promptAction.showToast({ message: '当前设备没有可用的认证方式' }); return; }
+      const challenge = await randomBytes(32);
+      const param: userAuth.AuthParam = { challenge: challenge, authType: types, authTrustLevel: level };
+      const inst = userAuth.getUserAuthInstance(param, { title: '验证身份' });
+      const cb: userAuth.IAuthCallback = {
+        onResult: (res: userAuth.UserAuthResult): void => {
+          if (res.result === userAuth.UserAuthResultCode.SUCCESS) {
+            action();
+          } else {
+            promptAction.showToast({ message: '验证未完成' });
+          }
+        },
+      };
+      inst.on('result', cb);
+      inst.start();
+    } catch (e) {
+      promptAction.showToast({ message: '验证未完成' });
+    }
+  }
+
+  private scheduleGraceLock(delayMs: number): void {
+    if (this.graceTimer >= 0) clearTimeout(this.graceTimer);
+    this.graceTimer = setTimeout(() => {
+      this.graceTimer = -1;
+      this.pendingLockAt = 0;
+      this.lockNow();
+    }, delayMs);
+  }
+
   onLockSignal(): void {
     if (this.locked) return;
-    if (this.settings.graceSeconds > 0) {
-      if (this.graceTimer >= 0) clearTimeout(this.graceTimer);
-      this.graceTimer = setTimeout(() => {
-        this.graceTimer = -1;
-        this.lockNow();
-      }, this.settings.graceSeconds * 1000);
+    const grace = this.settings.graceSeconds;
+    if (grace > 0) {
+      this.pendingLockAt = Date.now() + grace * 1000;
+      this.scheduleGraceLock(grace * 1000);
       return;
     }
     this.lockNow();
   }
 
   onFgSignal(): void {
-    if (!this.locked && this.graceTimer >= 0) {
-      clearTimeout(this.graceTimer);
-      this.graceTimer = -1;
+    if (this.locked || this.pendingLockAt <= 0) return;
+    const left = this.pendingLockAt - Date.now();
+    if (left <= 0) {
+      this.lockNow();
+    } else {
+      this.scheduleGraceLock(left);
     }
   }
 
@@ -498,12 +573,32 @@ struct Index {
     this.page = 'vault';
     this.showCodes = false;
     this.codes = [];
+    this.items = [];
     this.selectedId = '';
+    this.transferUris = [];
+    this.transferIdx = 0;
+    this.l2Recovery = '';
+    this.l2Pass = '';
+    this.l2Pass2 = '';
+    this.l2NewPass = '';
+    this.l2RecoveryInput = '';
+    this.sortMode = false;
+    this.sortDraft = [];
+    this.searchOpen = false;
+    this.query = '';
     this.antiPeepHidden = false;
     this.antiPeep.stop();
     this.superPriv.stop();
     if (this.l2 !== null) this.l2.lock();
     this.l2Unlocked = false;
+    if (this.timer >= 0) {
+      clearInterval(this.timer);
+      this.timer = -1;
+    }
+    if (this.graceTimer >= 0) {
+      clearTimeout(this.graceTimer);
+      this.graceTimer = -1;
+    }
     const ctx = getContext(this) as common.UIAbilityContext;
     SystemSecurity.setPrivacyMode(ctx, false);
   }
@@ -537,7 +632,8 @@ struct Index {
       }.width('100%').alignItems(VerticalAlign.Center)
       if (this.showCodes) {
         Row() {
-          Text(this.codeFor(it.id)).fontSize(28).fontWeight(FontWeight.Medium).fontColor('#182431')
+          Text(this.groupCode(this.codeFor(it.id), it.digits)).fontSize(28).fontWeight(FontWeight.Medium)
+            .fontColor(this.remainingFor(it.id) <= 5 && this.remainingFor(it.id) > 0 ? '#ED6F21' : '#182431')
             .onClick(() => { this.copyCode(it); })
           Blank()
           Text(this.remainingFor(it.id).toString()).fontSize(13).fontColor('#0A59F7')
@@ -641,7 +737,7 @@ struct Index {
       if (this.selectedItem() !== null) {
         Column() {
           Text(this.selectedItem()!.account).fontSize(14).fontColor('#5E6670')
-          Text(this.codeFor(this.selectedItem()!.id)).fontSize(54).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ top: 16 })
+          Text(this.groupCode(this.codeFor(this.selectedItem()!.id), this.selectedItem()!.digits)).fontSize(54).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ top: 16 })
           Text('剩余 ' + this.remainingFor(this.selectedItem()!.id).toString() + ' 秒').fontSize(14).fontColor('#5E6670').margin({ top: 8 })
           Button('复制验证码').width(200).margin({ top: 20 })
             .onClick(() => { const it = this.selectedItem(); if (it !== null) { this.copyCode(it); } })
@@ -706,7 +802,20 @@ struct Index {
         if (this.formError.length > 0) {
           Text(this.formError).fontSize(12).fontColor('#E84026').width('100%').margin({ top: 8 })
         }
-        Text('算法 SHA1 · 位数 6 · 周期 30 秒（默认）').fontSize(12).fontColor('#8A9099').width('100%').margin({ top: 16 })
+        Row() {
+          Button('算法: ' + this.fAlgorithm).fontSize(12).height(32)
+            .onClick(() => {
+              const seq: OtpAlgorithm[] = ['SHA1', 'SHA256', 'SHA512'];
+              const i = seq.indexOf(this.fAlgorithm);
+              this.fAlgorithm = seq[(i + 1) % seq.length];
+            })
+          Button('位数: ' + this.fDigits.toString()).fontSize(12).height(32).margin({ left: 8 })
+            .onClick(() => { this.fDigits = this.fDigits === 6 ? 8 : 6; })
+        }.width('100%').margin({ top: 16 })
+        Text('周期（秒，15–120）').fontSize(12).fontColor('#8A9099').width('100%').margin({ top: 8 })
+        TextInput({ placeholder: '30', text: this.fPeriod })
+          .type(InputType.Number).onChange((v: string) => { this.fPeriod = v; })
+          .width('100%').height(44).margin({ top: 4 })
       }.width('100%').padding({ left: 16, right: 16 })
 
       Blank()
@@ -785,6 +894,7 @@ struct Index {
       this.l2Unlocked = true;
       this.l2Pass = '';
       this.l2Pass2 = '';
+      SystemSecurity.setPrivacyMode(getContext(this) as common.UIAbilityContext, false);
       this.settings.l2Enabled = true;
       if (this.store !== null) await this.store.saveSettings(this.settings);
     } catch (e) {
@@ -805,7 +915,11 @@ struct Index {
     this.l2Busy = false;
   }
 
-  private async buildTransfer(): Promise<void> {
+  private buildTransfer(): void {
+    this.authThen([userAuth.UserAuthType.PIN], () => { this.buildTransferNow(); });
+  }
+
+  private async buildTransferNow(): Promise<void> {
     const arr: MigrationItem[] = [];
     for (const it of this.items) {
       arr.push({
@@ -817,6 +931,11 @@ struct Index {
     this.transferUris = buildMigrationUris(arr, bid);
     this.transferIdx = 0;
     this.page = 'transfer';
+    if (this.store !== null) {
+      await this.store.appendAudit(JSON.stringify({
+        t: Date.now(), op: 'transfer_qr', items: this.items.length, batches: this.transferUris.length,
+      }));
+    }
   }
 
   private async clearLocal(): Promise<void> {
@@ -912,7 +1031,7 @@ struct Index {
                 title: '服务器上已存在备份',
                 message: '覆盖后旧备份将被替换，且无法找回。是否覆盖？',
                 primaryButton: { value: '取消', action: () => {} },
-                secondaryButton: { value: '覆盖上传', fontColor: '#E84026', action: () => { this.doUpload(true); } },
+                secondaryButton: { value: '覆盖上传', fontColor: '#E84026', action: () => { this.authThen(this.chooseAuthTypes(), () => { this.doUpload(true); }); } },
               });
             }
           })
@@ -922,7 +1041,7 @@ struct Index {
               title: '用云端备份覆盖本机？',
               message: '本机现有条目将被删除并替换为云端的条目。此操作无法撤销。',
               primaryButton: { value: '取消', action: () => {} },
-              secondaryButton: { value: '覆盖本机', fontColor: '#E84026', action: () => { this.doRestore(); } },
+              secondaryButton: { value: '覆盖本机', fontColor: '#E84026', action: () => { this.authThen(this.chooseAuthTypes(), () => { this.doRestore(); }); } },
             });
           })
         Button('删除云端备份').width('100%').height(44).margin({ top: 10 }).backgroundColor('#FFFFFF').fontColor('#E84026')
@@ -931,7 +1050,7 @@ struct Index {
               title: '删除云端备份？',
               message: '将删除华为账号云端的备份。本机条目不受影响。删除后云端备份无法恢复。',
               primaryButton: { value: '取消', action: () => {} },
-              secondaryButton: { value: '删除', fontColor: '#E84026', action: () => { this.doDeleteCloud(); } },
+              secondaryButton: { value: '删除', fontColor: '#E84026', action: () => { this.authThen(this.chooseAuthTypes(), () => { this.doDeleteCloud(); }); } },
             });
           })
       }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
@@ -1004,7 +1123,11 @@ struct Index {
           Text('本页允许截屏保存。').fontSize(12).fontColor('#8A9099').margin({ top: 6 })
           Text(this.l2Recovery).fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431')
             .margin({ top: 24, bottom: 24 })
-          Button('我已抄写并妥善保存').onClick(() => { this.l2Recovery = ''; this.page = 'settings'; })
+          Button('我已抄写并妥善保存').onClick(() => {
+            this.l2Recovery = '';
+            SystemSecurity.setPrivacyMode(getContext(this) as common.UIAbilityContext, true);
+            this.page = 'settings';
+          })
         }.width('100%').padding(24).alignItems(HorizontalAlign.Start)
       } else if (!this.l2Enabled) {
         Column() {
