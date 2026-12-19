@@ -87,7 +87,7 @@
 - C2 已定：L2 解锁会话与门控一致（保持到锁屏/退后台）
 - C3 已定：免重复认证默认关闭（0 秒）
 - C12 已定：导出留痕，并随系统云备份同步（仅留痕）
-- C16 已定：保留「从相册选择」（系统相册选择器 + 本地解码）
+- C16 说明待确认：从相册选择 = 系统相册选择器选图 + 本地解码二维码（不用相机权限；扫码被超级隐私模式禁用时也可用）
 - C19 已定：关闭 L2 → 需输口令 → 全部高敏降级 tier=1 → L2 密钥/恢复码作废 → 云端 L2 备份失效需重传（见 28/29 画板）
 - C20 已执行：`.artifacts/ui-design/ui-design-v0.2.md` 重写
 - P0 画板已补：28_L2Enabled、29_L2DisableConfirm、30_RecoveryCodeEntry、31_TransferIncompatible、32_About、33_PrivacyPolicy、34_ExportAuditLog
