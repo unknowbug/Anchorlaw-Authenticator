@@ -531,7 +531,7 @@ def screen_settings(p):
         ch += icon_chevron(324, ry + 20, p["t3"], 16)
         if i == 0:
             ch.append(R(32, ry + 56, W - 64, 0.5, p["divider"]))
-    ch.append(T(20, 628, "建议在系统设置中开启防窥保护与超级隐私模式（设置 > 隐私和安全）。", 11, p["t3"], w=W - 40, lh=16))
+    ch.append(T(20, 616, "建议在系统设置中开启防窥保护（设置 > 隐私和安全 > 防窥保护）。开启超级隐私模式后，相机不可用，无法扫描二维码添加 2FA 条目；可改用手动输入或从相册选择。", 11, p["t3"], w=W - 40, lh=16))
     ch += tab_bar(p, 1) + home_indicator(p)
     return ch
 

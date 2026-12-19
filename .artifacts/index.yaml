@@ -122,3 +122,9 @@ entries:
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.15：二维码页加核对提示；删除 31/39 画板；Settings 加中性建议；37 画板'
+  - id: 'ui-design:mockups-v0.16'
+    path: '../../design/README.md'
+    kind: mockup
+    status: draft
+    target_module: unassigned
+    note: 'UI 稿 v0.16：Settings 建议文案补充超级隐私模式导致相机/扫码不可用；记录 UserAuthenticationKit 系统弹窗口径（D32/D33）'
