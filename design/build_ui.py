@@ -866,15 +866,6 @@ def screen_tier_off_confirm(p):
     return ch
 
 
-def screen_gate_no_face(p):
-    """门控：设备不支持 ATL4 人脸时的兼容说明（不显示人脸选项）。"""
-    ch = screen_gate(p)
-    ch.append(R(20, 596, W - 40, 56, p["surface"], r=14))
-    ch.append(T(34, 608, "当前设备未提供支付级人脸（ATL4）验证，", 12, p["t2"]))
-    ch.append(T(34, 626, "已仅显示指纹 / PIN。", 12, p["t2"]))
-    return ch
-
-
 def screen_l2_enabled(p):
     """设置 → 隐私口令（L2）已启用状态页。"""
     ch = status_bar(p)
@@ -930,25 +921,6 @@ def screen_recovery_entry(p):
     ch.append(T(0, 664, "改用隐私口令", 14, p["brand"], w=W, align="center"))
     ch.append(R(16, 724, W - 32, 48, p["brand"], r=24))
     ch.append(T(16, 737, "解锁", 16, p["on_brand"], weight=FONT_SEMI, w=W - 32, align="center"))
-    return ch
-
-
-def screen_transfer_incompatible(p):
-    ch = screen_transfer_entry(p)
-    ch.append(R(0, 0, W, H, "#0000008C"))
-    dx, dy, dw, dh = 28, 216, 304, 320
-    ch.append(R(dx, dy, dw, dh, p["surface"], r=20))
-    ch.append(T(dx + 24, dy + 24, "有 2 个条目无法迁移", 17, p["t1"], weight=FONT_SEMI))
-    ch.append(T(dx + 24, dy + 62,
-                "以下条目使用了非 30 秒周期，导入 Google Authenticator 后会计错码，不能放进迁移二维码：\n"
-                "· AWS · 周期 60 秒\n"
-                "· Steam · 周期 15 秒\n\n"
-                "其余 3 个条目可以正常迁移。",
-                13, p["t2"], w=dw - 48, lh=21))
-    ch.append(R(dx + 24, dy + 226, dw - 48, 0.5, p["divider"]))
-    ch.append(R(dx + dw / 2, dy + 240, 0.5, 42, p["divider"]))
-    ch.append(T(dx, dy + 252, "取消", 16, p["t2"], w=dw / 2, align="center"))
-    ch.append(T(dx + dw / 2, dy + 252, "跳过并继续", 16, p["brand"], weight=FONT_SEMI, w=dw / 2, align="center"))
     return ch
 
 
