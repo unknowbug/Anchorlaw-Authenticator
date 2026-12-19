@@ -497,7 +497,7 @@ def screen_settings(p):
     # account / backup group
     y = 110
     ch.append(R(16, y, W - 32, 3 * 56, p["surface"], r=18))
-    rows = [("华为账号", "未绑定"), ("备份与恢复", "上次成功：12-18 21:30"), ("本地导出 / 导入", "")]
+    rows = [("华为账号", "未绑定"), ("备份与恢复", "上次成功：12-18 21:30"), ("转移账户", "")]
     for i, (k, v) in enumerate(rows):
         ry = y + i * 56
         ch.append(T(32, ry + 19, k, 15, p["t1"]))
@@ -531,6 +531,7 @@ def screen_settings(p):
         ch += icon_chevron(324, ry + 20, p["t3"], 16)
         if i == 0:
             ch.append(R(32, ry + 56, W - 64, 0.5, p["divider"]))
+    ch.append(T(20, 628, "建议在系统设置中开启防窥保护与超级隐私模式（设置 > 隐私和安全）。", 11, p["t3"], w=W - 40, lh=16))
     ch += tab_bar(p, 1) + home_indicator(p)
     return ch
 
@@ -784,7 +785,8 @@ def screen_transfer_qr(p):
     ch.append(R(64, 168, 232, 232, p["surface"], r=20))
     ch.append(qr_pseudo(80, 184, 200))
     ch.append(T(0, 416, "第 1 / 1 个二维码 · 共 5 个条目", 12, p["t3"], w=W, align="center"))
-    ch.append(T(30, 446, "二维码包含明文密钥；离开本页立即失效。", 12, p["t3"], w=W - 60, align="center", lh=18))
+    ch.append(T(30, 444, "导入后请在新旧设备上核对同一账户的验证码是否一致；不一致则该条目迁移失败。", 12, p["t2"], w=W - 60, align="center", lh=18))
+    ch.append(T(30, 492, "二维码包含明文密钥；离开本页立即失效。", 12, p["t3"], w=W - 60, align="center", lh=18))
     ch.append(R(16, 724, W - 32, 48, p["brand"], r=24))
     ch.append(T(16, 737, "关闭", 16, p["on_brand"], weight=FONT_SEMI, w=W - 32, align="center"))
     return ch
@@ -1111,7 +1113,6 @@ SCREENS = [
     ("28_L2Enabled", lambda p: screen_l2_enabled(p), LIGHT),
     ("29_L2DisableConfirm", lambda p: screen_l2_disable_confirm(p), LIGHT),
     ("30_RecoveryCodeEntry", lambda p: screen_recovery_entry(p), LIGHT),
-    ("31_TransferIncompatible", lambda p: screen_transfer_incompatible(p), LIGHT),
     ("32_About", lambda p: screen_about(p), LIGHT),
     ("33_PrivacyPolicy", lambda p: screen_privacy(p), LIGHT),
     ("34_ExportAuditLog", lambda p: screen_audit_log(p), LIGHT),
@@ -1119,7 +1120,6 @@ SCREENS = [
     ("36_L2ChangePassphrase", lambda p: screen_l2_change_passphrase(p), LIGHT),
     ("37_L2NeedsEnable", lambda p: screen_l2_needs_enable(p), LIGHT),
     ("38_TierOffConfirm", lambda p: screen_tier_off_confirm(p), LIGHT),
-    ("39_GateNoFaceATL4", lambda p: screen_gate_no_face(p), LIGHT),
 ]
 
 

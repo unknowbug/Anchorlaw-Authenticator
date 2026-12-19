@@ -116,3 +116,9 @@ entries:
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.14：修正防窥蒙层文案；恢复码页允许截屏（独立整页）；补 L2 相关画板 35-39（锁定高敏详情、改口令、需启用L2、关高敏确认、无ATL4人脸门控）'
+  - id: 'ui-design:mockups-v0.15'
+    path: '../../design/README.md'
+    kind: mockup
+    status: draft
+    target_module: unassigned
+    note: 'UI 稿 v0.15：二维码页加核对提示；删除 31/39 画板；Settings 加中性建议；37 画板'

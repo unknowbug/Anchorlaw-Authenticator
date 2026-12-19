@@ -91,3 +91,10 @@
 - C19 已定：关闭 L2 → 需输口令 → 全部高敏降级 tier=1 → L2 密钥/恢复码作废 → 云端 L2 备份失效需重传（见 28/29 画板）
 - C20 已执行：`.artifacts/ui-design/ui-design-v0.2.md` 重写
 - P0 画板已补：28_L2Enabled、29_L2DisableConfirm、30_RecoveryCodeEntry、31_TransferIncompatible、32_About、33_PrivacyPolicy、34_ExportAuditLog
+
+## F. 2026-12-19 第二轮更新
+
+- D24 改：删除 31_TransferIncompatible 弹窗，改为二维码页提示「导入后核对新旧设备验证码一致」。
+- D28 改：删除 39_GateNoFaceATL4 设备能力兼容提示；Settings 底部加中性建议开启防窥保护/超级隐私模式。
+- 7 位 TOTP 核查：otpauth URI 草案规定 digits 有效值 6/7/8，producers SHOULD 用 6 或 8，consumers MUST 支持 6、MAY 支持 7；有第三方库注释称「7 位在现实世界存在（一些银行）」。主流网站/验证器（Google、Microsoft、1Password 等）实际用 6/8。结论：7 位存在但罕见，主流无；我们仍只做 6/8（Google 迁移码也只支持 6/8）。
+- 防窥保护：华为 dlpAntiPeep 的 HIDE 判定 = 机主本人注视 + 同时有他人注视；机主不看屏（他人单独使用、主动分享）返回 PASS。它以「长期使用人脸解锁者」为机主，不按 ATL4 判定，也不是自研的人脸比对。需系统设置开关 + 应用子开关，App 不可默认开启（错误码 1020600002）。
