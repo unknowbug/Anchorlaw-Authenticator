@@ -1,7 +1,7 @@
 ---
 id: acceptance-criteria-v0.1
 kind: criteria
-status: draft
+status: candidate
 created: 2026-12-19
 owner: lead
 source: ui-design-v0.3.md §7 / harmony-2fa-authenticator-design-v0.2.md §14 / backup-protocol-v0.2.md §7 / migration-format-v0.2.md §5
@@ -41,7 +41,7 @@ source: ui-design-v0.3.md §7 / harmony-2fa-authenticator-design-v0.2.md §14 / 
 | AC-16 | L1 上传→新设备登录→恢复；L2 上传→需口令/恢复码；错口令统一「口令错误」；失败不写本机（原子） | backup §7-2/3 |
 | AC-17 | 并发覆盖版本不符 → 409 VERSION_MISMATCH 无改动；覆盖需 If-Match | backup §7-5 |
 | AC-18 | 密钥证明校验（链/应用 ID/challenge 绑定/一次性）失败 → 403，云端不改 | backup §7-10 |
-| AC-19 | 关闭 L2：确认 + 当前口令（无系统认证）；之后上传 L1；现有 L2 在他次覆盖前仍需口令；恢复码作废 | UI-AC-27 |
+| AC-19 | 关闭 L2：确认 + 当前口令（无系统认证）；之后上传 L1；现有 L2 在下次覆盖前仍需口令；恢复码作废 | UI-AC-27 |
 | AC-20 | 启用 L2 提示下次上传覆盖；修改口令提示旧云端备份仍由旧口令保护 | backup §7-12 / R3 |
 | AC-21 | 退出登录：清会话、本机条目照常可用、云端备份保留 | D27 |
 | AC-22 | 系统云备份仅同步导出留痕；业务云备份不含留痕 | UI-AC-28 |
@@ -56,7 +56,7 @@ source: ui-design-v0.3.md §7 / harmony-2fa-authenticator-design-v0.2.md §14 / 
 | AC-27 | dlpAntiPeep 命中蒙层（含首帧初始状态）；不显示「防窥保护已开启」chip（未开启时） | UI-AC-24 |
 | AC-28 | 超级隐私模式开启 → 27 提示、扫码不可用、手动输入可用 | UI-AC-25 |
 | AC-29 | 复制 TOTP 码 30 秒 clearDataSync（前提仍为本应用写入内容） | UI-AC-07 |
-| AC-30 | 迁移码解析：Google 双向真机验证清单（12 项）通过；分级拒绝/跳过符合规范 | migration §4/§5 |
+| AC-30 | 迁移码解析：Google 双向真机验证清单（11 项）通过；分级拒绝/跳过符合规范 | migration §4/§5 |
 
 ## 边界声明（非目标，@anchor.idk 对应）
 - 不阻止用户在系统设置中清除数据/卸载（普通应用无接口）；不清除 MDM。

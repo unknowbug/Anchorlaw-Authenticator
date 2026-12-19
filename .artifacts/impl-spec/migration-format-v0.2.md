@@ -1,7 +1,7 @@
 ---
 id: migration-format-v0.2
 kind: spec
-status: draft
+status: candidate
 created: 2026-12-19
 owner: lead
 supersedes: migration-format-v0.1.md

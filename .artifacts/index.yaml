@@ -191,19 +191,19 @@ entries:
   - id: 'ui-design:ui-design-v0.3'
     path: 'ui-design/ui-design-v0.3.md'
     kind: spec
-    status: draft
+    status: candidate
     target_module: unassigned
     note: 'UI 设计规范 v0.3（处理 review-002 B1-B5；源画板 v0.24 / 42 画板）'
   - id: 'impl-spec:backup-protocol-v0.2'
     path: 'impl-spec/backup-protocol-v0.2.md'
     kind: spec
-    status: draft
+    status: candidate
     target_module: unassigned
     note: '云备份协议 v0.2（处理 review-002 B6-B8 / S1-S9 / S15-S18）'
   - id: 'impl-spec:migration-format-v0.2'
     path: 'impl-spec/migration-format-v0.2.md'
     kind: spec
-    status: draft
+    status: candidate
     target_module: unassigned
     note: '迁移二维码格式规范 v0.2（处理 review-002 S10-S12 等）'
   - id: 'ui-design:judge-review-002'
@@ -215,7 +215,7 @@ entries:
   - id: 'impl-spec:acceptance-criteria-v0.1'
     path: 'impl-spec/acceptance-criteria-v0.1.md'
     kind: criteria
-    status: draft
+    status: candidate
     target_module: unassigned
     note: '独立验收判据文件（处理 review-002 S20 / review-003 R9）'
   - id: 'ui-design:judge-review-003'
@@ -224,3 +224,9 @@ entries:
     status: draft
     target_module: unassigned
     note: '隔离 Judge 第二轮复审意见（B1-B8 已解决；新增 B9/B10）'
+  - id: 'ui-design:judge-review-004'
+    path: '../.investigations/ui-design-alignment/review-004.md'
+    kind: review
+    status: draft
+    target_module: unassigned
+    note: '隔离 Judge 第三轮定点复核：无 blocking，建议四份产物 candidate'

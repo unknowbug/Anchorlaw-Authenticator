@@ -1,11 +1,11 @@
 ---
 id: ui-design-v0.3
 kind: spec
-status: draft            # draft → candidate（需独立审查意见）→ confirmed（仅宿主人类）
+status: candidate        # 由独立审查 review-004 建议升级；confirmed 仅宿主人类
 version: 0.3
 created: 2026-12-19
 owner: lead
-mockups: design/figcraft/Anchorlaw-Authenticator-v0.24.figcraft（42 画板）；renders design/exports/*.png
+mockups: design/figcraft/Anchorlaw-Authenticator-v0.25.figcraft（42 画板）；renders design/exports/*.png
 supersedes: ui-design-v0.2.md
 scope: 技术文档 —— 鸿蒙 TOTP 验证器 UI 设计与已定决策
 platform: HarmonyOS 6.0.0 (API 20)+ / ArkTS / ArkUI Stage 模型
@@ -78,7 +78,7 @@ platform: HarmonyOS 6.0.0 (API 20)+ / ArkTS / ArkUI Stage 模型
 5. 系统能力优先：系统认证弹窗、系统扫码界面、系统相册选择器。
 6. 安全能力用系统原件：setWindowPrivacyMode / dlpAntiPeep / superPrivacyMode / pasteboard clearDataSync / HUKS 证明。
 
-## 3. 信息架构与画板映射（42 画板，源文件 v0.24）
+## 3. 信息架构与画板映射（42 画板，源文件 v0.25）
 
 | 画板 | 页面 / 用途 |
 |---|---|
@@ -140,7 +140,23 @@ GatePage(根)
 
 ## 4. 设计令牌
 
-颜色、字体、尺寸、动效同 v0.2（浅色 / 深色 token 不变）。要点：字体 中文 Noto Sans CJK SC（实现用系统字体）；码/恢复码/口令 等宽；码 28（列表显示模式）/54（详情）；列表卡片隐藏码高 76、显示码高 116；卡片圆角 18；按钮胶囊 40/48 高。
+| token | 浅色 | 深色 |
+|---|---|---|
+| bg | #F1F3F5 | #000000 |
+| surface | #FFFFFF | #1C1C1E |
+| surface2 | #F5F6F7 | #2A2A2C |
+| text1 | #182431 | #E6E8EB |
+| text2 | #5E6670 | #A3A9B3 |
+| text3 | #8A9099 | #7A8088 |
+| brand | #0A59F7 | #317AF7 |
+| brand_tint | #E7F0FF | #162741 |
+| warning | #ED6F21 | #FF9F5A |
+| warning_tint | #FFF1E6 | #3A2413 |
+| danger | #E84026 | #FF6B5B |
+| success | #64BB5C | #6FCF69 |
+| divider | #E5E7EA | #33353A |
+
+字体：中文 Noto Sans CJK SC（实现用系统字体）；码/恢复码/口令 等宽。字号：标题 28/700；页面标题 20/600；卡片发行方 17/600；账号 13；码 28（列表显示模式）/54（详情）。尺寸：卡片 76（隐藏码）/116（显示码）；头像 44；环 26（列表）/140（详情）；圆角 18；按钮胶囊 40/48 高。动效：码值切换 150ms；页面转场系统默认。
 
 ## 5. 页面规范
 
@@ -176,12 +192,12 @@ GatePage(根)
 
 ### 5.5 Settings
 - 分组：华为账号 / 备份与恢复 / 转移账户；安全：隐私口令（L2）、免重复认证（默认关闭 0/15/30/60）；其他：关于验证器、隐私政策；底部：危险操作「清空本机数据」（42 确认，仅确认）；建议文案（防窥保护 + 超级隐私模式说明，D33）。
-- 清空本机数据范围：本机全部条目、`local_dek` 及其 HUKS 包裹、`l2_state`（salt/wrapped_dek/verifier/recovery_wrapped）、`gate_last_ok_at`/`last_account_openid`/`last_backup_at` 与内存缓存；**不清除**云端备份，也不删除导出留痕（留痕不可删，仍随系统云备份同步）。
+- 清空本机数据范围：本机全部条目、`local_dek` 及其 HUKS 包裹、`vault_id`、`device_id`、`l2_state`（salt/wrapped_dek/verifier/recovery_wrapped）、`gate_last_ok_at`/`last_account_openid`/`last_backup_at` 与内存缓存；**不清除**云端备份，也不删除导出留痕（留痕不可删，仍随系统云备份同步）。
 - 免重复认证选项弹窗为 P1 画板（待补）。
 
 ### 5.6 L2（隐私口令）
 - 未启用（19）：状态 未启用 / 云端备份 L1（无需口令）/ 上次修改 —；「启用隐私口令」→ 20_L2Confirm → 09_L2_Setup（两遍口令、强制 ≥10 位 + 弱口令检测、勾选知晓）→ 10_RecoveryCode（32 hex 4×8、显示“本页允许截屏保存”、勾选已抄写）→ 完成；提示“下次上传将覆盖云端并标记为 L2”，提供立即上传引导。
-- 已启用（28）：状态 已开启 / 云端备份 L2（需口令）/ 上次修改；「修改口令」→ 36（当前口令 + 新口令）→ 展示新恢复码（旧作废）；「关闭 L2」→ 29 确认（**无系统认证**）→ 输入当前口令 → 丢弃 L2 参数与恢复码，之后上传走 L1（建议立即上传覆盖）；现有 L2 云备份在下次覆盖前仍需口令。
+- 已启用（28）：状态 已开启 / 云端备份 L2（需口令）/ 上次修改；「修改口令」→ 36（当前口令 + 新口令）→ 展示新恢复码（旧作废）；**新口令/新恢复码只对之后上传的备份生效，旧云端 L2 备份在覆盖前仍由旧口令/旧恢复码保护** → 提示「立即上传覆盖」（13 确认 + 系统认证）；「关闭 L2」→ 29 确认（**无系统认证**）→ 输入当前口令 → 丢弃 L2 参数与恢复码，之后上传走 L1（建议立即上传覆盖）；现有 L2 云备份在下次覆盖前仍需口令。
 - 解锁会话：一次解锁保持到锁屏/退后台（D22）。
 - 口令错误统一「口令错误」；连续失败指数退避 → 47「请稍后再试」。
 - 用恢复码解锁 → 30_RecoveryCodeEntry（32 位，忽略空格/连字符）。
@@ -305,4 +321,4 @@ GatePage(根)
 | v0.1 | 2026-12-19 | 初稿 |
 | v0.2 | 2026-12-19 | 按产品讨论重写（隐藏码、L2、云备份规则、转移二维码等） |
 | v0.2.2–v0.2.4 | 2026-12-19 | D39 取消高敏；D41/D42 本机操作仅确认 |
-| v0.3 | 2026-12-19 | 处理 review-002：清理 tier/墓碑/预检/PIN 矩阵例外等残留；D44 限单条直接添加；补页面安全矩阵与 AC-30..34；对齐 v0.24 画板 |
+| v0.3 | 2026-12-19 | 处理 review-002：清理 tier/墓碑/预检/PIN 矩阵例外等残留；D44 限单条直接添加；补页面安全矩阵与 AC-30..34；对齐 v0.25 画板 |

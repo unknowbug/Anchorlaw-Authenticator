@@ -1,7 +1,7 @@
 ---
 id: backup-protocol-v0.2
 kind: spec
-status: draft
+status: candidate
 created: 2026-12-19
 owner: lead
 supersedes: backup-protocol-v0.1.md
@@ -117,7 +117,7 @@ scope: 云备份协议 + 后端接口方案（修订版，处理 review-002 B6�
 
 ### 4.4 L2 启用 / 修改 / 关闭
 - **启用**（可离线）：20 确认 → 09 设口令（≥10 + 弱口令）→ 生成 salt、L2_DEK、wrapped_dek、verifier、恢复码 → 生成 `recovery_kdf`/`recovery_wrapped` → 写本地 `l2_state`（仅 wrapped 形态 + kdf 参数；明文 L2_DEK 只内存）→ 10 展示恢复码（可截屏）→ 完成。若已登录且有云端备份：提示「下次上传将覆盖并标记为 L2」，提供「立即上传（覆盖）」（走 13 + 系统认证）；未上传前云端仍为 L1/L2 旧态。
-- **修改**：36 → 输入当前口令（验 verifier）→ 新口令新 salt 重包 L2_DEK → 生成新恢复码（旧作废）→ 展示。
+- **修改**：36 → 输入当前口令（验 verifier）→ 新口令新 salt 重包 L2_DEK → 生成新恢复码（旧作废）→ 展示；**新口令/新恢复码只对之后上传的备份生效，云端已有 L2 备份仍由旧口令/旧恢复码保护** → 提示立即上传覆盖（13 + 系统认证）。
 - **关闭**：29 确认（**无系统认证**）→ 输入当前口令（验 verifier；通过即解出 L2_DEK）→ 丢弃本地 `l2_state` 与恢复码 → 提示「云端现有 L2 备份在下次覆盖前仍需口令」并提供「立即上传为 L1（覆盖云端）」（13 + 系统认证）。关闭后上传写 L1。
 - 解锁会话：L2_DEK 明文仅内存，锁屏/退后台清除（D22）。
 
