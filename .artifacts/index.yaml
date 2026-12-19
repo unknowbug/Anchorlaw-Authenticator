@@ -20,3 +20,9 @@ entries:
     status: draft
     target_module: unassigned
     note: 'FigCraft UI 线框稿 v0.1（12 画板），源文件 design/figcraft/AA-Authenticator-v0.1.figcraft'
+  - id: 'ui-design:mockups-v0.2'
+    path: '../../design/README.md'
+    kind: mockup
+    status: draft
+    target_module: unassigned
+    note: 'UI 稿 v0.2：默认隐藏码、+菜单显示一次性密码开关、显示码时码与倒计时在账号信息下一行（同一 Panel）'

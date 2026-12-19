@@ -273,17 +273,43 @@ def countdown_ring(p, x, y, d, remaining, total, warn=False):
     return out
 
 
-def account_card(p, y, issuer, account, code, remaining, letter, color, tier=False, warn=False):
-    x, w, h = 16, W - 32, 92
-    out = [R(x, y, w, h, p["surface"], r=18)]
-    out += avatar(x + 16, y + 24, 44, letter, color)
-    out.append(T(x + 72, y + 18, issuer, 17, p["t1"], weight=FONT_SEMI))
-    out.append(T(x + 72, y + 45, account, 13, p["t2"]))
+def text_w(s, size):
+    """粗略估算单行文本宽度（拉丁约 0.55em，CJK 约 1em）。"""
+    return sum(size * (1.0 if ord(ch) > 0x2E7F else 0.56) for ch in s)
+
+
+def switch(p, x, y, on=False):
+    """44x26 开关：on=品牌色轨道、圆点在右；off=灰轨道、圆点在左。"""
+    out = [R(x, y, 44, 26, p["brand"] if on else p["divider"], r=13)]
+    kx = x + 24 if on else x + 4
+    out.append(E(kx, y + 3, 20, 20, fill="#FFFFFF"))
+    return out
+
+
+def account_card(p, y, issuer, account, code, remaining, letter, color, tier=False, warn=False,
+                 show_code=False):
+    x, w = 16, W - 32
+    out = []
+    if not show_code:
+        h = 76
+        out.append(R(x, y, w, h, p["surface"], r=18))
+        out += avatar(x + 16, y + 16, 44, letter, color)
+        out.append(T(x + 72, y + 14, issuer, 17, p["t1"], weight=FONT_SEMI))
+        out.append(T(x + 72, y + 40, account, 13, p["t2"]))
+        if tier:
+            out += badge_tier(p, x + 72 + text_w(issuer, 17) + 8, y + 16)
+        out += icon_chevron(x + w - 32, y + 29, p["t3"], 18)
+        return out
+    h = 116
+    out.append(R(x, y, w, h, p["surface"], r=18))
+    out += avatar(x + 16, y + 14, 44, letter, color)
+    out.append(T(x + 72, y + 14, issuer, 17, p["t1"], weight=FONT_SEMI))
+    out.append(T(x + 72, y + 40, account, 13, p["t2"]))
     if tier:
-        out += badge_tier(p, x + 72 + 8 + 6 * len(issuer), y + 20)
+        out += badge_tier(p, x + 72 + text_w(issuer, 17) + 8, y + 16)
     code_color = p["warn"] if warn else p["t1"]
-    out.append(T(x + 118, y + 28, code, 28, code_color, weight=FONT_SEMI, fam=MONO, w=156, align="right"))
-    out += countdown_ring(p, x + w - 42, y + 32, 26, remaining, 30, warn=warn)
+    out.append(T(x + 72, y + 68, code, 28, code_color, weight=FONT_SEMI, fam=MONO))
+    out += countdown_ring(p, x + w - 42, y + 70, 26, remaining, 30, warn=warn)
     return out
 
 
@@ -304,10 +330,9 @@ def screen_gate(p):
     return ch
 
 
-def screen_vault(p, dark=False):
+def screen_vault(p, show=False):
     ch = status_bar(p)
     ch += top_bar(p, "验证码", right_icons=[(icon_search, 272), (icon_plus, 316)])
-    y = 104
     cards = [
         ("GitHub", "me@x.com", "123 456", 24, "G", "#24292F", False, False),
         ("AWS", "root@corp", "654 321", 4, "A", "#ED6F21", True, True),
@@ -315,10 +340,30 @@ def screen_vault(p, dark=False):
         ("Steam", "steamuser_01", "512 930", 11, "S", "#1B2838", False, False),
         ("Apple", "alice@icloud.com", "904 776", 8, "A", "#333333", False, False),
     ]
+    if show:
+        cards = cards[:4]
+    y = 104
     for c in cards:
-        ch += account_card(p, y, *c)
-        y += 102
+        ch += account_card(p, y, *c, show_code=show)
+        y += 126 if show else 86
     ch += tab_bar(p, 0) + home_indicator(p)
+    return ch
+
+
+def screen_plus_menu(p):
+    """默认列表 + 右上「+」弹出菜单（显示一次性密码 开关为关）。"""
+    ch = screen_vault(p, show=False)
+    mx, my, mw, mh = 124, 88, 220, 212
+    # panel
+    ch.append(R(mx, my, mw, mh, p["surface"], r=18))
+    items = [("扫描二维码", icon_qr), ("手动输入密钥", icon_pencil), ("从相册选择", icon_photo)]
+    for i, (label, icon) in enumerate(items):
+        iy = my + 6 + i * 46
+        ch += icon(mx + 16, iy + 13, p["t1"], 20)
+        ch.append(T(mx + 48, iy + 12, label, 15, p["t1"]))
+    ch.append(R(mx + 16, my + 148, mw - 32, 0.5, p["divider"]))
+    ch.append(T(mx + 16, my + 168, "显示一次性密码", 15, p["t1"]))
+    ch += switch(p, mx + mw - 16 - 44, my + 166, on=False)
     return ch
 
 
@@ -562,17 +607,19 @@ def screen_sheet(p):
 
 SCREENS = [
     ("01_Gate", lambda p: screen_gate(p), LIGHT),
-    ("02_Vault", lambda p: screen_vault(p), LIGHT),
+    ("02_Vault", lambda p: screen_vault(p, show=False), LIGHT),
     ("03_Vault_Empty", lambda p: screen_empty(p), LIGHT),
     ("04_Detail", lambda p: screen_detail(p), LIGHT),
-    ("05_Add", lambda p: screen_add(p), LIGHT),
-    ("06_ManualAdd", lambda p: screen_manual(p), LIGHT),
-    ("07_Settings", lambda p: screen_settings(p), LIGHT),
-    ("08_L2_Setup", lambda p: screen_l2_setup(p), LIGHT),
-    ("09_RecoveryCode", lambda p: screen_recovery(p), LIGHT),
-    ("10_Backup", lambda p: screen_backup(p), LIGHT),
-    ("11_Vault_Dark", lambda p: screen_vault(p), DARK),
-    ("12_PassphraseSheet", lambda p: screen_sheet(p), LIGHT),
+    ("05_PlusMenu", lambda p: screen_plus_menu(p), LIGHT),
+    ("06_Vault_ShowCodes", lambda p: screen_vault(p, show=True), LIGHT),
+    ("07_ManualAdd", lambda p: screen_manual(p), LIGHT),
+    ("08_Settings", lambda p: screen_settings(p), LIGHT),
+    ("09_L2_Setup", lambda p: screen_l2_setup(p), LIGHT),
+    ("10_RecoveryCode", lambda p: screen_recovery(p), LIGHT),
+    ("11_Backup", lambda p: screen_backup(p), LIGHT),
+    ("12_Vault_Dark", lambda p: screen_vault(p, show=False), DARK),
+    ("13_Vault_Dark_ShowCodes", lambda p: screen_vault(p, show=True), DARK),
+    ("14_PassphraseSheet", lambda p: screen_sheet(p), LIGHT),
 ]
 
 
