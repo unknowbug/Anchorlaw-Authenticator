@@ -119,3 +119,8 @@
 - `HttpCloudTransport` 增加 `exchange(authCode, state, codeVerifier)`（POST `/v1/session/exchange`，保存 openid/session_token/refresh_token 到 `aa_config`）、`refresh()`（POST `/v1/session/refresh`）、`logout()`（POST `/v1/session/logout` 后清本地会话；local_dek 与条目保留）。
 - 请求头：`session_token` 非空时带 `Authorization: Bearer`（exchange 不需要）。
 - 仍未实现：Account Kit 登录组件调用（拿 authCode/state/codeVerifier 的真实入口）、`/v1/attest/challenge` 与 HUKS 密钥证明请求头。
+
+## Round 38：attestation challenge 骨架
+
+- `HttpCloudTransport`：对 `/v1/backup` 的 GET/PUT/DELETE 前先 POST `/v1/attest/challenge` `{operation: download|upload|delete, request_hash: SHA-256(body)}`（GET/DELETE 用空串哈希，cryptoFramework SHA-256），再调用 `AttestationProvider(challenge, method, path, bodyHashHex)` 拿请求头；provider 未设置 → 抛 `ATTESTATION_UNAVAILABLE`（fail-closed，不发备份请求）。
+- `meta` 与 session 接口不带证明。HUKS 密钥证明的 provider 实现仍缺（本机无签名密钥与 attestKeyItem 调用）。

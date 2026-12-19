@@ -4,6 +4,8 @@ import { http } from '@kit.NetworkKit';
 import { preferences } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
 import { util } from '@kit.ArkTS';
+import { cryptoFramework } from '@kit.CryptoArchitectureKit';
+import { utf8Encode } from '../core/migration';
 import { BackupContainer } from '../core/backup';
 import { BackupMeta, CloudTransport } from './cloud-transport';
 
@@ -20,6 +22,11 @@ interface SessionResp {
   expires_in: number;
 }
 
+interface ChallengeResp {
+  challenge: string;
+  expires_in: number;
+}
+
 interface MetaResp {
   exists: boolean;
   version: number;
@@ -30,12 +37,37 @@ interface MetaResp {
   size: number;
 }
 
+export type AttestationProvider = (challenge: string, method: string, path: string, bodyHashHex: string) => Promise<Record<string, string>>;
+
+async function sha256Hex(text: string): Promise<string> {
+  const md = cryptoFramework.createMd('SHA256');
+  await md.update({ data: utf8Encode(text) });
+  const out = await md.digest();
+  let hex = '';
+  for (let i = 0; i < out.data.length; i++) {
+    const b = out.data[i].toString(16);
+    hex += b.length === 1 ? '0' + b : b;
+  }
+  return hex;
+}
+
 export class HttpCloudTransport implements CloudTransport {
   private base: string;
   private token: string = '';
   private version: number = 0;
   private ctx: common.Context | null = null;
   private openid: string = '';
+  private attestProvider: AttestationProvider | null = null;
+  private methodName(m: http.RequestMethod): string {
+    if (m === http.RequestMethod.GET) return 'GET';
+    if (m === http.RequestMethod.PUT) return 'PUT';
+    if (m === http.RequestMethod.DELETE) return 'DELETE';
+    return 'POST';
+  }
+
+  setAttestationProvider(p: AttestationProvider | null): void {
+    this.attestProvider = p;
+  }
 
   constructor(base: string) {
     this.base = base.endsWith('/') ? base.substring(0, base.length - 1) : base;
@@ -62,7 +94,7 @@ export class HttpCloudTransport implements CloudTransport {
   /** Account Kit 授权码 → 会话（POST /v1/session/exchange） */
   async exchange(authCode: string, state: string, codeVerifier: string): Promise<string> {
     const body = JSON.stringify({ authCode: authCode, state: state, code_verifier: codeVerifier });
-    const text = await this.call(http.RequestMethod.POST, '/v1/session/exchange', body, {});
+    const text = await this.call(http.RequestMethod.POST, '/v1/session/exchange', body, {}, false);
     const r = JSON.parse(text) as SessionResp;
     await this.saveSession(r);
     return r.openid;
@@ -74,7 +106,7 @@ export class HttpCloudTransport implements CloudTransport {
     const p = await preferences.getPreferences(this.ctx, 'aa_config');
     const rt = await p.get('refresh_token', '') as string;
     if (rt.length === 0) return false;
-    const text = await this.call(http.RequestMethod.POST, '/v1/session/refresh', JSON.stringify({ refresh_token: rt }), {});
+    const text = await this.call(http.RequestMethod.POST, '/v1/session/refresh', JSON.stringify({ refresh_token: rt }), {}, false);
     const r = JSON.parse(text) as SessionResp;
     await this.saveSession(r);
     return true;
@@ -83,7 +115,7 @@ export class HttpCloudTransport implements CloudTransport {
   /** 退出登录（POST /v1/session/logout），清除本地会话；local_dek 与条目保留 */
   async logout(): Promise<void> {
     try {
-      await this.call(http.RequestMethod.POST, '/v1/session/logout', '{}', {});
+      await this.call(http.RequestMethod.POST, '/v1/session/logout', '{}', {}, false);
     } catch (e) {
       // 即使服务端失败也清本地会话
     }
@@ -100,7 +132,35 @@ export class HttpCloudTransport implements CloudTransport {
     this.version = v;
   }
 
-  private async call(method: http.RequestMethod, path: string, body: string, extra: Record<string, string>): Promise<string> {
+  private async applyAttestation(method: http.RequestMethod, path: string, body: string, headers: Record<string, string>): Promise<void> {
+    const op = method === http.RequestMethod.GET ? 'download' : (method === http.RequestMethod.PUT ? 'upload' : 'delete');
+    const hash = await sha256Hex(body.length > 0 ? body : '');
+    const chReq = JSON.stringify({ operation: op, request_hash: hash });
+    const chText = await this.send(http.RequestMethod.POST, '/v1/attest/challenge', chReq, {});
+    const ch = JSON.parse(chText) as ChallengeResp;
+    if (this.attestProvider === null) {
+      throw new Error('ATTESTATION_UNAVAILABLE');
+    }
+    const attestHeaders = await this.attestProvider(ch.challenge, this.methodName(method), path, hash);
+    const keys = Object.keys(attestHeaders);
+    for (let i = 0; i < keys.length; i++) {
+      headers[keys[i]] = attestHeaders[keys[i]];
+    }
+  }
+
+  private async call(method: http.RequestMethod, path: string, body: string, extra: Record<string, string>, attest: boolean): Promise<string> {
+    const headers: Record<string, string> = {};
+    const keys = Object.keys(extra);
+    for (let i = 0; i < keys.length; i++) {
+      headers[keys[i]] = extra[keys[i]];
+    }
+    if (attest) {
+      await this.applyAttestation(method, path, body, headers);
+    }
+    return await this.send(method, path, body, headers);
+  }
+
+  private async send(method: http.RequestMethod, path: string, body: string, extraHeaders: Record<string, string>): Promise<string> {
     const req = http.createHttp();
     try {
       const headers: Record<string, string> = {
@@ -108,9 +168,10 @@ export class HttpCloudTransport implements CloudTransport {
         'Accept': 'application/json',
       };
       if (this.token.length > 0) headers['Authorization'] = 'Bearer ' + this.token;
-      if (extra['If-Match'] !== undefined) headers['If-Match'] = extra['If-Match'];
-      if (extra['If-None-Match'] !== undefined) headers['If-None-Match'] = extra['If-None-Match'];
-      if (extra['Idempotency-Key'] !== undefined) headers['Idempotency-Key'] = extra['Idempotency-Key'];
+      const keys = Object.keys(extraHeaders);
+      for (let i = 0; i < keys.length; i++) {
+        headers[keys[i]] = extraHeaders[keys[i]];
+      }
       const options: http.HttpRequestOptions = {
         method: method,
         header: headers,
@@ -138,7 +199,7 @@ export class HttpCloudTransport implements CloudTransport {
   }
 
   async meta(openid: string): Promise<BackupMeta | null> {
-    const text = await this.call(http.RequestMethod.GET, '/v1/backup/meta', '', {});
+    const text = await this.call(http.RequestMethod.GET, '/v1/backup/meta', '', {}, false);
     const m = JSON.parse(text) as MetaResp;
     if (!m.exists) return null;
     this.version = m.version;
@@ -157,13 +218,13 @@ export class HttpCloudTransport implements CloudTransport {
       extra['If-None-Match'] = '*';
     }
     extra['Idempotency-Key'] = util.generateRandomUUID(false);
-    await this.call(http.RequestMethod.PUT, '/v1/backup', body, extra);
+    await this.call(http.RequestMethod.PUT, '/v1/backup', body, extra, true);
     this.version = this.version + 1;
   }
 
   async get(openid: string): Promise<BackupContainer | null> {
     try {
-      const text = await this.call(http.RequestMethod.GET, '/v1/backup', '', {});
+      const text = await this.call(http.RequestMethod.GET, '/v1/backup', '', {}, true);
       return JSON.parse(text) as BackupContainer;
     } catch (e) {
       if ((e as Error).message === 'NO_BACKUP') return null;
@@ -174,7 +235,7 @@ export class HttpCloudTransport implements CloudTransport {
   async remove(openid: string): Promise<void> {
     const extra: Record<string, string> = {};
     extra['Idempotency-Key'] = util.generateRandomUUID(false);
-    await this.call(http.RequestMethod.DELETE, '/v1/backup', '', extra);
+    await this.call(http.RequestMethod.DELETE, '/v1/backup', '', extra, true);
     this.version = 0;
   }
 }
