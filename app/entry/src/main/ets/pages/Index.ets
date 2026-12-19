@@ -10,7 +10,7 @@ import { TotpItem, AppSettings, defaultSettings, OtpAlgorithm } from '../model/t
 import { generateTotp, remainingSeconds, decodeBase32, encodeBase32 } from '../core/totp';
 import { hmacFn, randomBytes } from '../core/crypto-harmony';
 import { L2Service } from '../service/l2-service';
-import { MigrationItem, buildMigrationUris, parseMigrationUri, parseOtpAuthUri, OtpAuthParam } from '../core/migration';
+import { MigrationItem, buildMigrationUris, parseMigrationUri, parseOtpAuthUri, formatOtpAuthUri, OtpAuthParam } from '../core/migration';
 import { SystemSecurity, AntiPeepMonitor, SuperPrivacyMonitor } from '../service/system-security';
 import { StubCloudTransport } from '../service/cloud-transport';
 import { BackupController } from '../service/backup-controller';
@@ -68,6 +68,7 @@ struct Index {
   @State fAlgorithm: OtpAlgorithm = 'SHA1';
   @State fDigits: number = 6;
   @State fPeriod: string = '30';
+  @State singleUri: string = '';
   private store: VaultStore | null = null;
   private keys: KeyManager | null = null;
   private l2: L2Service | null = null;
@@ -506,6 +507,30 @@ struct Index {
     await this.loadVaultData();
     await this.antiPeep.start((hidden: boolean) => { this.antiPeepHidden = hidden; });
     await this.superPriv.start((on: boolean) => { this.superPrivacyOn = on; });
+    await this.checkCloudOnUnlock();
+  }
+
+  private async checkCloudOnUnlock(): Promise<void> {
+    if (this.backup === null) return;
+    const m = await this.backup.getMeta(this.devOpenid());
+    if (m === null) return;
+    if (this.items.length === 0) {
+      if (m.tier === 'L2' && !this.l2Unlocked) {
+        promptAction.showToast({ message: '云端有 L2 备份，请先到 L2 页面解锁再恢复' });
+        return;
+      }
+      await this.doRestore();
+    } else {
+      AlertDialog.show({
+        title: '本机与云端都有数据',
+        message: '本机：' + this.items.length.toString() + ' 个条目\n云端：' + m.itemCount.toString() + ' 个条目（' + m.tier + '）\n\n不会自动合并或覆盖。请选择如何处理：',
+        primaryButton: { value: '保持本机', action: () => {} },
+        secondaryButton: {
+          value: '用云端覆盖', fontColor: '#E84026',
+          action: () => { this.authThen(this.chooseAuthTypes(), () => { this.doRestore(); }); },
+        },
+      });
+    }
   }
 
   private async authThen(types: userAuth.UserAuthType[], action: () => void): Promise<void> {
@@ -581,6 +606,7 @@ struct Index {
     this.selectedId = '';
     this.transferUris = [];
     this.transferIdx = 0;
+    this.singleUri = '';
     this.l2Recovery = '';
     this.l2Pass = '';
     this.l2Pass2 = '';
@@ -745,6 +771,8 @@ struct Index {
           Text('剩余 ' + this.remainingFor(this.selectedItem()!.id).toString() + ' 秒').fontSize(14).fontColor('#5E6670').margin({ top: 8 })
           Button('复制验证码').width(200).margin({ top: 20 })
             .onClick(() => { const it = this.selectedItem(); if (it !== null) { this.copyCode(it); } })
+          Button('单条二维码').width(200).margin({ top: 10 })
+            .onClick(() => { this.showSingleQr(); })
         }.width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
       }
     }
@@ -930,6 +958,37 @@ struct Index {
 
   private buildTransfer(): void {
     this.authThen([userAuth.UserAuthType.PIN], () => { this.buildTransferNow(); });
+  }
+
+  private showSingleQr(): void {
+    const it = this.selectedItem();
+    if (it === null) return;
+    const p: OtpAuthParam = {
+      issuer: it.issuer, account: it.account, secret: it.secret,
+      algorithm: it.algorithm, digits: it.digits, period: it.period,
+    };
+    try {
+      this.singleUri = formatOtpAuthUri(p, decodeBase32(it.secret));
+      this.page = 'otpQr';
+    } catch (e) {
+      promptAction.showToast({ message: '无法生成单条二维码' });
+    }
+  }
+
+  @Builder
+  otpQrView() {
+    Column() {
+      Row() {
+        Button('‹ 返回').backgroundColor(Color.Transparent).fontColor('#182431')
+          .onClick(() => { this.singleUri = ''; this.page = 'detail'; })
+        Text('单条二维码').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 })
+      }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
+      Column() {
+        Text('用其他验证器（如 Microsoft Authenticator）扫描添加这一条').fontSize(13).fontColor('#5E6670')
+        QRCode(this.singleUri).width(220).height(220).margin({ top: 16 })
+        Text('二维码包含明文密钥；离开本页立即失效。').fontSize(12).fontColor('#8A9099').margin({ top: 16 })
+      }.layoutWeight(1).justifyContent(FlexAlign.Center)
+    }.width('100%').height('100%').backgroundColor('#F1F3F5')
   }
 
   private async buildTransferNow(): Promise<void> {
@@ -1244,6 +1303,8 @@ struct Index {
           this.transferView()
         } else if (this.page === 'backup') {
           this.backupView()
+        } else if (this.page === 'otpQr') {
+          this.otpQrView()
         } else {
           this.settingsView()
         }
