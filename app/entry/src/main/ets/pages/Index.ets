@@ -1285,6 +1285,18 @@ struct Index {
     }
   }
 
+  private errText(m: string): string {
+    if (m === 'L2_LOCKED') return '请先在 L2 页面输入口令解锁';
+    if (m === 'NO_BACKUP') return '云端没有备份';
+    if (m === 'BACKUP_EXISTS') return '云端已存在备份';
+    if (m === 'NO_L2_BACKUP') return '云端没有 L2 备份';
+    if (m === 'TIER_MISMATCH') return '备份类型不匹配';
+    if (m === 'VAULT_ID_MISMATCH') return '备份不属于当前账户';
+    if (m === 'INVALID_BODY') return '备份数据无效';
+    if (m === 'UNSUPPORTED_FORMAT') return '备份格式不受支持';
+    return m;
+  }
+
   private async doUpload(overwrite: boolean): Promise<void> {
     if (this.backup === null || this.cloudBusy) return;
     this.cloudBusy = true;
@@ -1295,7 +1307,7 @@ struct Index {
       promptAction.showToast({ message: '已上传备份（' + tier + '）' });
     } catch (e) {
       const m = (e as Error).message;
-      promptAction.showToast({ message: m === 'L2_LOCKED' ? '请先在 L2 页面输入口令解锁' : ('上传失败：' + m) });
+      promptAction.showToast({ message: '上传失败：' + this.errText(m) });
     }
     this.cloudBusy = false;
     await this.refreshBackupMeta();
@@ -1312,7 +1324,7 @@ struct Index {
       promptAction.showToast({ message: '已恢复 ' + n.toString() + ' 个条目' });
     } catch (e) {
       const m = (e as Error).message;
-      promptAction.showToast({ message: m === 'L2_LOCKED' ? '请先在 L2 页面输入口令解锁' : ('恢复失败：' + m) });
+      promptAction.showToast({ message: '恢复失败：' + this.errText(m) });
     }
     this.cloudBusy = false;
   }
