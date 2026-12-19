@@ -152,3 +152,9 @@ entries:
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.20：破坏性操作二次确认 + 系统身份验证（删条目 41、清空本机 42、删云端 43；13/25 加验证说明）'
+  - id: 'security-review:data-clear-protection-001'
+    path: '../.investigations/ui-design-alignment/security-review-001.md'
+    kind: analysis
+    status: draft
+    target_module: unassigned
+    note: '补充 §7：普通应用无法阻止系统设置清除数据/卸载；仅 MDM/系统特权可用；产品靠云备份恢复'
