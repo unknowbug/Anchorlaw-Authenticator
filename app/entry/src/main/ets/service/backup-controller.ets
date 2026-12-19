@@ -73,6 +73,17 @@ export class BackupController {
     return container.tier;
   }
 
+  /** 新设备：用云端容器 l2 块 + 口令解锁并采纳 L2 状态。 */
+  async unlockL2FromCloud(openid: string, passphrase: string): Promise<boolean> {
+    const container = await this.transport.get(openid);
+    if (container === null || container.tier !== 'L2' || container.l2 === undefined) {
+      throw new Error('NO_L2_BACKUP');
+    }
+    const ok = await this.l2.unlockFromBlock(container.l2, passphrase);
+    if (ok) await this.l2.adoptBlock(container.l2);
+    return ok;
+  }
+
   /** 从云端恢复（覆盖本机）。返回条目数。 */
   async restore(openid: string): Promise<number> {
     const container = await this.transport.get(openid);

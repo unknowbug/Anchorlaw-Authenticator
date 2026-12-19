@@ -66,6 +66,7 @@ struct Index {
   @StorageLink('aa.fgSignal') @Watch('onFgSignal') fgSignal: number = 0;
   @State l2NewPass: string = '';
   @State l2RecoveryInput: string = '';
+  @State cloudL2Pending: boolean = false;
   @State fAlgorithm: OtpAlgorithm = 'SHA1';
   @State fDigits: number = 6;
   @State fPeriod: string = '30';
@@ -551,7 +552,10 @@ struct Index {
     if (m === null) return;
     if (this.items.length === 0) {
       if (m.tier === 'L2' && !this.l2Unlocked) {
-        promptAction.showToast({ message: '云端有 L2 备份，请先到 L2 页面解锁再恢复' });
+        this.cloudL2Pending = true;
+        this.l2Error = '';
+        this.page = 'l2';
+        promptAction.showToast({ message: '云端有 L2 备份：请输入隐私口令解锁并恢复' });
         return;
       }
       await this.doRestore();
@@ -625,10 +629,13 @@ struct Index {
   onFgSignal(): void {
     if (this.locked || this.pendingLockAt <= 0) return;
     const left = this.pendingLockAt - Date.now();
+    if (this.graceTimer >= 0) {
+      clearTimeout(this.graceTimer);
+      this.graceTimer = -1;
+    }
+    this.pendingLockAt = 0;
     if (left <= 0) {
       this.lockNow();
-    } else {
-      this.scheduleGraceLock(left);
     }
   }
 
@@ -644,6 +651,7 @@ struct Index {
     this.singleUri = '';
     this.batchSeen.clear();
     this.l2Recovery = '';
+    this.cloudL2Pending = false;
     this.l2Pass = '';
     this.l2Pass2 = '';
     this.l2NewPass = '';
@@ -1219,6 +1227,37 @@ struct Index {
     this.l2RecoveryInput = '';
   }
 
+  private async ackRecovery(goSettings: boolean): Promise<void> {
+    this.l2Recovery = '';
+    const ok = await SystemSecurity.setPrivacyMode(getContext(this) as common.UIAbilityContext, true);
+    if (!ok) promptAction.showToast({ message: '隐私保护模式未能恢复' });
+    if (goSettings) this.page = 'settings';
+  }
+
+  private async unlockCloudL2(): Promise<void> {
+    if (this.backup === null) return;
+    this.l2Busy = true;
+    this.l2Error = '';
+    try {
+      const ok = await this.backup.unlockL2FromCloud(this.devOpenid(), this.l2Pass);
+      if (!ok) {
+        this.l2Error = '口令错误';
+      } else {
+        this.l2Enabled = true;
+        this.l2Unlocked = true;
+        this.cloudL2Pending = false;
+        this.settings.l2Enabled = true;
+        if (this.store !== null) await this.store.saveSettings(this.settings);
+        this.l2Pass = '';
+        await this.doRestore();
+        this.page = 'vault';
+      }
+    } catch (e) {
+      this.l2Error = (e as Error).message === 'NO_L2_BACKUP' ? '云端没有 L2 备份' : '解锁失败';
+    }
+    this.l2Busy = false;
+  }
+
   @Builder
   l2View() {
     Column() {
@@ -1226,10 +1265,10 @@ struct Index {
         Button('‹ 返回').backgroundColor(Color.Transparent).fontColor('#182431')
           .onClick(() => {
             if (this.l2Recovery.length > 0) {
-              this.l2Recovery = '';
-              SystemSecurity.setPrivacyMode(getContext(this) as common.UIAbilityContext, true);
+              this.ackRecovery(true);
+            } else {
+              this.page = 'settings';
             }
-            this.page = 'settings';
           })
         Text('隐私口令（L2）').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 })
       }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
@@ -1242,12 +1281,20 @@ struct Index {
           Text('本页允许截屏保存。').fontSize(12).fontColor('#8A9099').margin({ top: 6 })
           Text(this.l2Recovery).fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431')
             .margin({ top: 24, bottom: 24 })
-          Button('我已抄写并妥善保存').onClick(() => {
-            this.l2Recovery = '';
-            SystemSecurity.setPrivacyMode(getContext(this) as common.UIAbilityContext, true);
-            this.page = 'settings';
-          })
+          Button('我已抄写并妥善保存').onClick(() => { this.ackRecovery(true); })
         }.width('100%').padding(24).alignItems(HorizontalAlign.Start)
+      } else if (!this.l2Enabled && this.cloudL2Pending) {
+        Column() {
+          Text('云端存在 L2 加密备份。请输入当时的隐私口令解锁并恢复；成功后本机也将启用 L2。')
+            .fontSize(13).fontColor('#5E6670')
+          TextInput({ placeholder: '隐私口令', text: this.l2Pass })
+            .type(InputType.Password).onChange((v: string) => { this.l2Pass = v; }).margin({ top: 16 })
+          if (this.l2Error.length > 0) {
+            Text(this.l2Error).fontSize(12).fontColor('#E84026').margin({ top: 8 })
+          }
+          Button(this.l2Busy ? '处理中…' : '解锁云端 L2 备份').width('100%').margin({ top: 16 })
+            .enabled(!this.l2Busy).onClick(() => { this.unlockCloudL2(); })
+        }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
       } else if (!this.l2Enabled) {
         Column() {
           Text('启用后，云端备份会用口令再加密一层；服务端无法解密。').fontSize(13).fontColor('#5E6670')

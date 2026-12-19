@@ -4,14 +4,10 @@ import { common } from '@kit.AbilityKit';
 import { pbkdf2Sha256, randomBytes, aesGcmEncrypt, aesGcmDecrypt } from '../core/crypto-harmony';
 import { base64Encode, base64Decode, utf8Encode, utf8Decode } from '../core/migration';
 import { checkPassphrase, normalizePassphrase, normalizeRecoveryCode } from '../core/password';
-import { L2Kdf, VERIFIER_PLAINTEXT, wrappedDekAad, recoveryWrappedAad, verifierAad } from '../core/backup';
+import { L2Kdf, L2Block, CipherBox, VERIFIER_PLAINTEXT, wrappedDekAad, recoveryWrappedAad, verifierAad } from '../core/backup';
 import { KeyManager } from './key-manager';
 
-export interface Box {
-  nonce: string;
-  ct: string;
-  tag: string;
-}
+export type Box = CipherBox;
 
 export interface L2State {
   kdf: L2Kdf;
@@ -156,6 +152,35 @@ export class L2Service {
     return recoveryCode;
   }
 
+  /** 从云端备份容器的 l2 块解锁（新设备 / 本地无 l2_state）。成功后调用 adoptBlock 保存本地状态。 */
+  async unlockFromBlock(block: L2Block, passphrase: string): Promise<boolean> {
+    this.dek = null;
+    if (await this.backoffRemaining() > 0) return false;
+    try {
+      const kek = await this.deriveKek(passphrase, block.kdf);
+      const plain = await this.dec(kek, verifierAad(this.vaultId), block.verifier);
+      if (utf8Decode(plain) !== VERIFIER_PLAINTEXT) { await this.recordFailure(); return false; }
+      const dek = await this.dec(kek, wrappedDekAad(this.vaultId, block.kdf), block.wrapped_dek);
+      if (dek.length !== 32) { await this.recordFailure(); return false; }
+      this.dek = dek;
+      await this.clearFailures();
+      return true;
+    } catch (e) {
+      this.dek = null;
+      await this.recordFailure();
+      return false;
+    }
+  }
+
+  /** 采纳云端 l2 块为本地 L2 状态（之后上传仍为 L2）。 */
+  async adoptBlock(block: L2Block): Promise<void> {
+    const st: L2State = {
+      kdf: block.kdf, wrappedDek: block.wrapped_dek, verifier: block.verifier,
+      recoveryKdf: block.recovery_kdf, recoveryWrapped: block.recovery_wrapped,
+    };
+    await this.saveState(st);
+  }
+
   async verifyPassphrase(passphrase: string): Promise<boolean> {
     const st = await this.loadState();
     if (st === null) return false;
@@ -169,6 +194,7 @@ export class L2Service {
   }
 
   async unlock(passphrase: string): Promise<boolean> {
+    this.dek = null;
     if (await this.backoffRemaining() > 0) return false;
     const st = await this.loadState();
     if (st === null) return false;
@@ -191,6 +217,7 @@ export class L2Service {
   }
 
   async unlockWithRecovery(code: string): Promise<boolean> {
+    this.dek = null;
     if (await this.backoffRemaining() > 0) return false;
     const norm = normalizeRecoveryCode(code);
     if (norm.length === 0) { await this.recordFailure(); return false; }
