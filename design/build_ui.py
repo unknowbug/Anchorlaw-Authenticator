@@ -533,7 +533,8 @@ def screen_settings(p):
         ch += icon_chevron(324, ry + 20, p["t3"], 16)
         if i == 0:
             ch.append(R(32, ry + 56, W - 64, 0.5, p["divider"]))
-    ch.append(T(20, 616, "建议在系统设置中开启防窥保护（设置 > 隐私和安全 > 防窥保护）。开启超级隐私模式后，相机不可用，无法扫描二维码添加 2FA 条目；可改用手动输入或从相册选择。", 11, p["t3"], w=W - 40, lh=16))
+    ch.append(T(20, 608, "建议在系统设置中开启防窥保护（设置 > 隐私和安全 > 防窥保护）。开启超级隐私模式后，相机不可用，无法扫描二维码添加 2FA 条目；可改用手动输入或从相册选择。", 11, p["t3"], w=W - 40, lh=16))
+    ch.append(T(0, 690, "清空本机数据", 13, p["danger"], w=W, align="center"))
     ch += tab_bar(p, 1) + home_indicator(p)
     return ch
 
@@ -687,8 +688,9 @@ def screen_backup_logged_in(p, has_backup=False, local_count=3):
     ch.append(T(32, 377, "上传并覆盖云端备份" if has_backup else "上传备份", 14, p["on_brand"],
                 weight=FONT_SEMI, w=W - 64, align="center"))
     if has_backup:
-        ch.append(T(0, 418, "从云端恢复（覆盖本机）", 13, p["danger"], w=W, align="center"))
-    ch.append(T(20, 470, "不会自动上传。上传或恢复前都会先确认覆盖。仅当本机为空且已登录时自动下载云端备份。系统云备份只同步导出留痕。",
+        ch.append(T(0, 414, "从云端恢复（覆盖本机）", 13, p["danger"], w=W, align="center"))
+        ch.append(T(0, 436, "删除云端备份", 13, p["danger"], w=W, align="center"))
+    ch.append(T(20, 480, "不会自动上传。上传或恢复前都会先确认覆盖。仅当本机为空且已登录时自动下载云端备份。系统云备份只同步导出留痕。",
                 12, p["t3"], w=W - 40, lh=18))
     return ch
 
@@ -718,7 +720,7 @@ def screen_cloud_restore_confirm(p):
     ch.append(R(dx, dy, dw, dh, p["surface"], r=20))
     ch.append(T(dx + 24, dy + 24, "用云端备份覆盖本机？", 17, p["t1"], weight=FONT_SEMI))
     ch.append(T(dx + 24, dy + 62,
-                "本机的 3 个条目将被删除，并替换为云端的 12 个条目（2026-12-18 21:30）。\n此操作无法撤销。",
+                "本机的 3 个条目将被删除，并替换为云端的 12 个条目（2026-12-18 21:30）。\n此操作无法撤销。\n继续后需要系统身份验证（PIN 或生物识别）。",
                 13, p["t2"], w=dw - 48, lh=21))
     ch.append(R(dx + 24, dy + 196, dw - 48, 0.5, p["divider"]))
     ch.append(R(dx + dw / 2, dy + 210, 0.5, 42, p["divider"]))
@@ -734,7 +736,7 @@ def screen_backup_overwrite(p):
     ch.append(R(dx, dy, dw, dh, p["surface"], r=20))
     ch.append(T(dx + 24, dy + 24, "服务器上已存在备份", 17, p["t1"], weight=FONT_SEMI))
     ch.append(T(dx + 24, dy + 62,
-                "云端已有一份备份：\n2026-12-18 21:30 · 12 个条目\n\n覆盖后旧备份将被替换，且无法找回。是否覆盖？",
+                "云端已有一份备份：\n2026-12-18 21:30 · 12 个条目\n\n覆盖后旧备份将被替换，且无法找回。\n继续后需要系统身份验证（PIN 或生物识别）。",
                 13, p["t2"], w=dw - 48, lh=21))
     ch.append(R(dx + 24, dy + 204, dw - 48, 0.5, p["divider"]))
     ch.append(R(dx + dw / 2, dy + 218, 0.5, 42, p["divider"]))
@@ -936,6 +938,55 @@ def screen_audit_log(p):
     return ch
 
 
+def screen_delete_item_confirm(p):
+    """删除条目：二次确认 + 随后系统身份验证（PIN 或生物识别）。"""
+    ch = screen_detail(p)
+    ch.append(R(0, 0, W, H, "#0000008C"))
+    dx, dy, dw, dh = 28, 236, 304, 310
+    ch.append(R(dx, dy, dw, dh, p["surface"], r=20))
+    ch.append(T(dx + 24, dy + 24, "删除条目？", 17, p["t1"], weight=FONT_SEMI))
+    ch.append(T(dx + 24, dy + 62,
+                "从本机删除「GitHub · me@x.com」。\n删除后需重新添加或从备份恢复。\n\n继续后需要系统身份验证（PIN 或生物识别）。",
+                13, p["t2"], w=dw - 48, lh=21))
+    ch.append(R(dx + 24, dy + 206, dw - 48, 0.5, p["divider"]))
+    ch.append(R(dx + dw / 2, dy + 220, 0.5, 42, p["divider"]))
+    ch.append(T(dx, dy + 232, "取消", 16, p["t2"], w=dw / 2, align="center"))
+    ch.append(T(dx + dw / 2, dy + 232, "删除", 16, p["danger"], weight=FONT_SEMI, w=dw / 2, align="center"))
+    return ch
+
+
+def screen_clear_local_confirm(p):
+    ch = screen_settings(p)
+    ch.append(R(0, 0, W, H, "#0000008C"))
+    dx, dy, dw, dh = 28, 226, 304, 330
+    ch.append(R(dx, dy, dw, dh, p["surface"], r=20))
+    ch.append(T(dx + 24, dy + 24, "清空本机数据？", 17, p["t1"], weight=FONT_SEMI))
+    ch.append(T(dx + 24, dy + 62,
+                "将删除本机全部验证码条目与本地密钥。\n云端备份不受影响。\n此操作无法撤销。\n继续后需要系统身份验证（PIN 或生物识别）。",
+                13, p["t2"], w=dw - 48, lh=21))
+    ch.append(R(dx + 24, dy + 224, dw - 48, 0.5, p["divider"]))
+    ch.append(R(dx + dw / 2, dy + 238, 0.5, 42, p["divider"]))
+    ch.append(T(dx, dy + 250, "取消", 16, p["t2"], w=dw / 2, align="center"))
+    ch.append(T(dx + dw / 2, dy + 250, "清空", 16, p["danger"], weight=FONT_SEMI, w=dw / 2, align="center"))
+    return ch
+
+
+def screen_delete_cloud_confirm(p):
+    ch = screen_backup_logged_in(p, has_backup=True, local_count=3)
+    ch.append(R(0, 0, W, H, "#0000008C"))
+    dx, dy, dw, dh = 28, 226, 304, 330
+    ch.append(R(dx, dy, dw, dh, p["surface"], r=20))
+    ch.append(T(dx + 24, dy + 24, "删除云端备份？", 17, p["t1"], weight=FONT_SEMI))
+    ch.append(T(dx + 24, dy + 62,
+                "将删除华为账号云端的备份与托管密钥。\n本机条目不受影响。\n删除后云端备份无法恢复。\n继续后需要系统身份验证（PIN 或生物识别）。",
+                13, p["t2"], w=dw - 48, lh=21))
+    ch.append(R(dx + 24, dy + 224, dw - 48, 0.5, p["divider"]))
+    ch.append(R(dx + dw / 2, dy + 238, 0.5, 42, p["divider"]))
+    ch.append(T(dx, dy + 250, "取消", 16, p["t2"], w=dw / 2, align="center"))
+    ch.append(T(dx + dw / 2, dy + 250, "删除", 16, p["danger"], weight=FONT_SEMI, w=dw / 2, align="center"))
+    return ch
+
+
 def screen_super_privacy(p):
     """超级隐私模式开启：相机不可用 → 扫码不可用提示。"""
     ch = status_bar(p)
@@ -1039,6 +1090,9 @@ SCREENS = [
     ("34_ExportAuditLog", lambda p: screen_audit_log(p), LIGHT),
     ("36_L2ChangePassphrase", lambda p: screen_l2_change_passphrase(p), LIGHT),
     ("40_SortMode", lambda p: screen_sort_mode(p), LIGHT),
+    ("41_DeleteItemConfirm", lambda p: screen_delete_item_confirm(p), LIGHT),
+    ("42_ClearLocalConfirm", lambda p: screen_clear_local_confirm(p), LIGHT),
+    ("43_DeleteCloudConfirm", lambda p: screen_delete_cloud_confirm(p), LIGHT),
 ]
 
 

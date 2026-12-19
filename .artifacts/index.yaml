@@ -146,3 +146,9 @@ entries:
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.19：取消高敏设计（删 18/35/37/38），L2 简化为整库云端备份加密；34 画板'
+  - id: 'ui-design:mockups-v0.20'
+    path: '../../design/README.md'
+    kind: mockup
+    status: draft
+    target_module: unassigned
+    note: 'UI 稿 v0.20：破坏性操作二次确认 + 系统身份验证（删条目 41、清空本机 42、删云端 43；13/25 加验证说明）'
