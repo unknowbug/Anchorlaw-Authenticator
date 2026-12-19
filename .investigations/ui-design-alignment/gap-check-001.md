@@ -79,3 +79,15 @@
 2. 重写正式 UI 规范文档（C20）+ 改设计文档冲突项（A1-A5, A8）
 3. 补 P0 画板：B7 L2 已启用/关闭、B8 恢复码输入、B12 不兼容提示、B15 关于/隐私政策
 4. 补 P1 画板与错误状态，然后进入实现准备（API 可用性小样：HUKS、userAuth、dlpAntiPeep、superPrivacyMode、pasteboard、Scan Kit、备份后端）
+
+
+## E. 2026-12-19 后续决策更新
+
+- C1 已定：显示一次性密码开关不持久化；锁定/重启复位为关
+- C2 已定：L2 解锁会话与门控一致（保持到锁屏/退后台）
+- C3 已定：免重复认证默认关闭（0 秒）
+- C12 已定：导出留痕，并随系统云备份同步（仅留痕）
+- C16 已定：保留「从相册选择」（系统相册选择器 + 本地解码）
+- C19 已定：关闭 L2 → 需输口令 → 全部高敏降级 tier=1 → L2 密钥/恢复码作废 → 云端 L2 备份失效需重传（见 28/29 画板）
+- C20 已执行：`.artifacts/ui-design/ui-design-v0.2.md` 重写
+- P0 画板已补：28_L2Enabled、29_L2DisableConfirm、30_RecoveryCodeEntry、31_TransferIncompatible、32_About、33_PrivacyPolicy、34_ExportAuditLog

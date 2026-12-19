@@ -98,3 +98,15 @@ entries:
     status: draft
     target_module: unassigned
     note: '设计文档 vs 已定方案冲突、UI 画出缺课、功能缺口与待拍板项（A/B/C 清单）'
+  - id: 'ui-design:ui-design-v0.2'
+    path: 'ui-design/ui-design-v0.2.md'
+    kind: spec
+    status: draft
+    target_module: unassigned
+    note: 'UI 设计规范 v0.2：按产品讨论全部结论重写（取代 ui-design-v0.1.md）'
+  - id: 'ui-design:mockups-v0.13'
+    path: '../../design/README.md'
+    kind: mockup
+    status: draft
+    target_module: unassigned
+    note: 'UI 稿 v0.13：补 P0 画板 28-34（L2 已启用/关闭确认、恢复码输入、不兼容提示、关于、隐私政策、导出留痕）；34 画板'

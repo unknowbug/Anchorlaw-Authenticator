@@ -653,7 +653,7 @@ def screen_backup_logged_out(p):
     ch.append(R(16, 322, W - 32, 56, p["surface"], r=18))
     ch.append(T(32, 340, "云端备份", 14, p["t1"]))
     ch.append(T(180, 340, "—", 12, p["t2"], w=148, align="right"))
-    ch.append(T(20, 400, "软件设计：不会自动上传。服务器只保留一份备份；手动上传前会检查云端，已有备份时询问是否覆盖。仅当本机没有任何条目且已登录时，才会自动下载云端备份。本应用不接入系统云备份，系统备份不会带走验证码。",
+    ch.append(T(20, 400, "软件设计：不会自动上传。服务器只保留一份备份；手动上传前会检查云端，已有备份时询问是否覆盖。仅当本机没有任何条目且已登录时，才会自动下载云端备份。系统云备份只同步导出留痕，不含验证码与密钥。",
                 12, p["t3"], w=W - 40, lh=18))
     return ch
 
@@ -683,7 +683,7 @@ def screen_backup_logged_in(p, has_backup=False, local_count=3):
                 weight=FONT_SEMI, w=W - 64, align="center"))
     if has_backup:
         ch.append(T(0, 418, "从云端恢复（覆盖本机）", 13, p["danger"], w=W, align="center"))
-    ch.append(T(20, 470, "不会自动上传。上传或恢复前都会先确认覆盖。仅当本机为空且已登录时自动下载云端备份。本应用不接入系统云备份。",
+    ch.append(T(20, 470, "不会自动上传。上传或恢复前都会先确认覆盖。仅当本机为空且已登录时自动下载云端备份。系统云备份只同步导出留痕。",
                 12, p["t3"], w=W - 40, lh=18))
     return ch
 
@@ -789,6 +789,145 @@ def screen_transfer_qr(p):
     return ch
 
 
+def screen_l2_enabled(p):
+    """设置 → 隐私口令（L2）已启用状态页。"""
+    ch = status_bar(p)
+    ch += icon_back(16, 50, p["t1"])
+    ch.append(T(48, 50, "隐私口令（L2）", 20, p["t1"], weight=FONT_SEMI))
+    ch.append(T(20, 108, "高敏条目会用隐私口令再加密一层；云端与本地导出只保存密文，服务端无法解密。",
+                13, p["t2"], w=W - 40, lh=20))
+    ch.append(R(16, 196, W - 32, 148, p["surface"], r=18))
+    rows = [("状态", "已开启"), ("高敏条目", "2 个"), ("上次修改", "2026-12-18 21:30")]
+    for i, (k, v) in enumerate(rows):
+        ry = 214 + i * 38
+        ch.append(T(32, ry, k, 14, p["t2"]))
+        ch.append(T(200, ry, v, 14, p["t1"], w=128, align="right"))
+        if i < 2:
+            ch.append(R(32, ry + 26, W - 64, 0.5, p["divider"]))
+    ch.append(R(16, 372, W - 32, 48, p["brand"], r=24))
+    ch.append(T(16, 385, "修改口令", 16, p["on_brand"], weight=FONT_SEMI, w=W - 32, align="center"))
+    ch.append(T(0, 444, "关闭 L2", 14, p["danger"], w=W, align="center"))
+    ch.append(T(20, 494, "修改口令后，旧恢复码作废。关闭 L2 前需要输入当前口令。", 12, p["t3"], w=W - 40, lh=18))
+    return ch
+
+
+def screen_l2_disable_confirm(p):
+    ch = screen_l2_enabled(p)
+    ch.append(R(0, 0, W, H, "#0000008C"))
+    dx, dy, dw, dh = 28, 216, 304, 340
+    ch.append(R(dx, dy, dw, dh, p["surface"], r=20))
+    ch.append(T(dx + 24, dy + 24, "关闭隐私口令（L2）？", 17, p["t1"], weight=FONT_SEMI))
+    ch.append(T(dx + 24, dy + 62,
+                "关闭前需输入当前口令。关闭后：\n"
+                "· 所有高敏条目会解密并用普通密钥重新加密，降为普通条目\n"
+                "· 云端 L2 备份不再可读，需要重新上传覆盖\n"
+                "· 恢复码作废\n"
+                "此操作无法撤销。",
+                13, p["t2"], w=dw - 48, lh=21))
+    ch.append(R(dx + 24, dy + 246, dw - 48, 0.5, p["divider"]))
+    ch.append(R(dx + dw / 2, dy + 260, 0.5, 42, p["divider"]))
+    ch.append(T(dx, dy + 272, "取消", 16, p["t2"], w=dw / 2, align="center"))
+    ch.append(T(dx + dw / 2, dy + 272, "继续", 16, p["danger"], weight=FONT_SEMI, w=dw / 2, align="center"))
+    return ch
+
+
+def screen_recovery_entry(p):
+    ch = status_bar(p)
+    ch += icon_back(16, 50, p["t1"])
+    ch.append(T(48, 50, "使用恢复码解锁", 20, p["t1"], weight=FONT_SEMI))
+    ch.append(T(20, 104, "输入启用 L2 时抄下的 32 位恢复码（忽略空格与连字符）。", 13, p["t2"], w=W - 40, lh=20))
+    ch.append(R(16, 148, W - 32, 96, p["surface"], r=12))
+    ch.append(T(32, 168, "3F2A 9C1B 77E0 45D8", 16, p["t1"], fam=MONO, weight=FONT_SEMI))
+    ch.append(T(32, 200, "B1C4 0A99 F3D2 6E71", 16, p["t1"], fam=MONO, weight=FONT_SEMI))
+    ch.append(T(20, 258, "恢复码错误", 12, p["danger"]))
+    ch.append(T(20, 300, "恢复码与口令都遗失后，高敏条目将无法恢复。", 12, p["t3"], w=W - 40, lh=18))
+    ch.append(T(0, 664, "改用隐私口令", 14, p["brand"], w=W, align="center"))
+    ch.append(R(16, 724, W - 32, 48, p["brand"], r=24))
+    ch.append(T(16, 737, "解锁", 16, p["on_brand"], weight=FONT_SEMI, w=W - 32, align="center"))
+    return ch
+
+
+def screen_transfer_incompatible(p):
+    ch = screen_transfer_entry(p)
+    ch.append(R(0, 0, W, H, "#0000008C"))
+    dx, dy, dw, dh = 28, 216, 304, 320
+    ch.append(R(dx, dy, dw, dh, p["surface"], r=20))
+    ch.append(T(dx + 24, dy + 24, "有 2 个条目无法迁移", 17, p["t1"], weight=FONT_SEMI))
+    ch.append(T(dx + 24, dy + 62,
+                "以下条目使用了非 30 秒周期，导入 Google Authenticator 后会计错码，不能放进迁移二维码：\n"
+                "· AWS · 周期 60 秒\n"
+                "· Steam · 周期 15 秒\n\n"
+                "其余 3 个条目可以正常迁移。",
+                13, p["t2"], w=dw - 48, lh=21))
+    ch.append(R(dx + 24, dy + 226, dw - 48, 0.5, p["divider"]))
+    ch.append(R(dx + dw / 2, dy + 240, 0.5, 42, p["divider"]))
+    ch.append(T(dx, dy + 252, "取消", 16, p["t2"], w=dw / 2, align="center"))
+    ch.append(T(dx + dw / 2, dy + 252, "跳过并继续", 16, p["brand"], weight=FONT_SEMI, w=dw / 2, align="center"))
+    return ch
+
+
+def screen_about(p):
+    ch = status_bar(p)
+    ch += icon_back(16, 50, p["t1"])
+    ch.append(T(48, 50, "关于验证器", 20, p["t1"], weight=FONT_SEMI))
+    ch.append(E(W / 2 - 44, 124, 88, 88, fill=p["brand_tint"]))
+    ch += icon_key(W / 2 - 20, 148, p["brand"], 40)
+    ch.append(T(0, 236, "Anchorlaw-Authenticator", 17, p["t1"], weight=FONT_SEMI, w=W, align="center"))
+    ch.append(T(0, 264, "AA 验证器 · 1.0.0 (1)", 12, p["t2"], w=W, align="center"))
+    y = 312
+    ch.append(R(16, y, W - 32, 3 * 56, p["surface"], r=18))
+    rows = ["隐私政策", "导出留痕", "开源许可"]
+    for i, k in enumerate(rows):
+        ry = y + i * 56
+        ch.append(T(32, ry + 19, k, 15, p["t1"]))
+        ch += icon_chevron(324, ry + 20, p["t3"], 16)
+        if i < 2:
+            ch.append(R(32, ry + 56, W - 64, 0.5, p["divider"]))
+    ch.append(T(20, 520, "验证码只保存在本机（加密）。华为账号云备份由你手动上传；系统云备份只同步导出留痕。",
+                12, p["t3"], w=W - 40, lh=18))
+    return ch
+
+
+def screen_privacy(p):
+    ch = status_bar(p)
+    ch += icon_back(16, 50, p["t1"])
+    ch.append(T(48, 50, "隐私政策", 20, p["t1"], weight=FONT_SEMI))
+    blocks = [
+        ("本机数据", "验证码密钥加密保存在本机；不收集使用行为分析，不做广告追踪。"),
+        ("华为账号云备份", "只在你手动点击「上传备份」时写入你的华为账号云空间；L1 的密钥由服务端托管（服务端原则上可解密），L2 高敏条目服务端无法解密。"),
+        ("系统云备份", "只同步导出留痕，不含验证码与密钥。"),
+        ("导出留痕", "记录每次生成转移二维码的操作；应用内不可删除，随系统云备份同步。"),
+        ("权限", "PRIVACY_WINDOW（防截屏）；INTERNET / GET_NETWORK_INFO（云备份）。不使用相机权限，扫码由系统扫码界面完成。"),
+        ("剪贴板", "复制验证码后 30 秒主动清空；不写入日志。"),
+    ]
+    y = 104
+    for title, body in blocks:
+        ch.append(T(20, y, title, 14, p["t1"], weight=FONT_SEMI))
+        y += 24
+        ch.append(T(20, y, body, 12, p["t2"], w=W - 40, lh=18))
+        y += 18 * (len(body) // 24 + 1) + 16
+    return ch
+
+
+def screen_audit_log(p):
+    ch = status_bar(p)
+    ch += icon_back(16, 50, p["t1"])
+    ch.append(T(48, 50, "导出留痕", 20, p["t1"], weight=FONT_SEMI))
+    ch.append(T(20, 104, "每一次生成转移二维码都会记录；应用内不能删除。", 12, p["t2"], w=W - 40))
+    events = [("2026-12-19 20:58", "生成转移二维码", "5 个条目"),
+              ("2026-12-18 21:02", "生成转移二维码", "2 个条目"),
+              ("2026-12-18 20:45", "生成转移二维码", "1 个条目")]
+    y = 140
+    for t, op, n in events:
+        ch.append(R(16, y, W - 32, 76, p["surface"], r=18))
+        ch.append(T(32, y + 14, op, 14, p["t1"], weight=FONT_SEMI))
+        ch.append(T(32, y + 40, t, 12, p["t2"]))
+        ch.append(T(200, y + 40, n, 12, p["t2"], w=128, align="right"))
+        y += 86
+    ch.append(T(20, y + 18, "随系统云备份同步（仅同步留痕文件，不含验证码与密钥）。", 12, p["t3"], w=W - 40, lh=18))
+    return ch
+
+
 def screen_super_privacy(p):
     """超级隐私模式开启：相机不可用 → 扫码不可用提示。"""
     ch = status_bar(p)
@@ -885,6 +1024,13 @@ SCREENS = [
     ("25_CloudRestoreConfirm", lambda p: screen_cloud_restore_confirm(p), LIGHT),
     ("26_AntiPeep_Mask", lambda p: screen_antipeep_mask(p), LIGHT),
     ("27_SuperPrivacyNotice", lambda p: screen_super_privacy(p), LIGHT),
+    ("28_L2Enabled", lambda p: screen_l2_enabled(p), LIGHT),
+    ("29_L2DisableConfirm", lambda p: screen_l2_disable_confirm(p), LIGHT),
+    ("30_RecoveryCodeEntry", lambda p: screen_recovery_entry(p), LIGHT),
+    ("31_TransferIncompatible", lambda p: screen_transfer_incompatible(p), LIGHT),
+    ("32_About", lambda p: screen_about(p), LIGHT),
+    ("33_PrivacyPolicy", lambda p: screen_privacy(p), LIGHT),
+    ("34_ExportAuditLog", lambda p: screen_audit_log(p), LIGHT),
 ]
 
 

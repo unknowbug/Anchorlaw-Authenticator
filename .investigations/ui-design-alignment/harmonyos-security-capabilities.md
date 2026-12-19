@@ -32,7 +32,7 @@
 
 | 能力 | 原因 |
 |---|---|
-| 系统云备份 `BackupExtensionAbility` | 系统会自动把应用数据打进云备份 → **违反「从不自动上传、云端只保留一份备份实体」**。不声明该 extension；或确保备份配置不包含 vault 数据 |
+| 系统云备份 `BackupExtensionAbility` | 部分采用：只打包**导出留痕**目录（不含 vault/密钥/验证码），用于留痕随系统云备份同步（D19/C12） |
 | `Clipboard shareOption.INAPP` | 该选项只允许本应用读剪贴板；TOTP 码要粘到浏览器/其他 App，用了就没法用。只保留系统 2 分钟过期 + 主动清理 |
 | FIDO2 / Passkey（在线认证 Kit） | 设计文档明确非目标 |
 | DLP 数据防泄漏 Kit（企业水印/文件权限） | 企业级文件权限，不适用个人验证器 |
