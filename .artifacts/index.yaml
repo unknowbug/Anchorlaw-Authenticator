@@ -128,3 +128,9 @@ entries:
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.16：Settings 建议文案补充超级隐私模式导致相机/扫码不可用；记录 UserAuthenticationKit 系统弹窗口径（D32/D33）'
+  - id: 'ui-design:mockups-v0.17'
+    path: '../../design/README.md'
+    kind: mockup
+    status: draft
+    target_module: unassigned
+    note: 'UI 稿 v0.17：删除 Gate 页底部 PIN/ATL4 说明文案'

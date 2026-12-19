@@ -325,8 +325,6 @@ def screen_gate(p):
     ch.append(R(40, 450, 280, 48, p["brand"], r=24))
     ch.append(T(40, 463, "验证身份", 17, p["on_brand"], weight=FONT_SEMI, w=280, align="center"))
     ch.append(T(0, 524, "重新检测认证方式", 14, p["brand"], w=W, align="center"))
-    ch.append(T(30, 690, "PIN 始终可用；人脸仅在设备支持支付级（ATL4）时提供。",
-                12, p["t3"], w=300, align="center", lh=18))
     return ch
 
 

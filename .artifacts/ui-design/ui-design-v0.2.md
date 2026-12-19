@@ -166,7 +166,7 @@ GatePage(根)
 - 状态：preparing / idle / authenticating / failed / lockedOut / unlocking。
 - 失败保持 LOCKED，不显示任何数据。
 - 认证界面归属（D32）：GatePage 是应用自己的「等待验证」页（图标 + 文案 + 「验证身份」按钮）；点后由 UserAuthenticationKit 弹系统认证弹窗（人脸/指纹/PIN），应用不可自绘输入控件。
-- 设备不支持 ATL4 人脸（或未录入）→ 不显示人脸选项；不显示任何设备能力兼容提示（D28）。
+- 设备不支持 ATL4 人脸（或未录入）→ 不显示人脸选项；不显示任何设备能力兼容提示（D28）；Gate 页底部不显示「PIN 始终可用；人脸仅在设备支持支付级（ATL4）时提供」文案。
 
 ### 5.2 VaultPage
 - 排序：sort_order，其次 issuer、account；status=1（墓碑）不显示。
