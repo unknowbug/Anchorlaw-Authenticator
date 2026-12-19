@@ -21,6 +21,11 @@ export interface L2State {
   recoveryWrapped: Box;
 }
 
+interface RecoveryBuild {
+  kdf: L2Kdf;
+  wrapped: Box;
+}
+
 const PREF = 'aa_l2';
 const KEY_STATE = 'l2_state';
 const ITER = 600000;
@@ -82,7 +87,7 @@ export class L2Service {
     return await pbkdf2Sha256(utf8Encode(normalizePassphrase(passphrase)), base64Decode(kdf.salt), kdf.iter, 32);
   }
 
-  private async buildRecovery(recoveryCode: string, l2dek: Uint8Array): Promise<{ kdf: L2Kdf; wrapped: Box }> {
+  private async buildRecovery(recoveryCode: string, l2dek: Uint8Array): Promise<RecoveryBuild> {
     const salt = await randomBytes(16);
     const kdf: L2Kdf = { id: 'pbkdf2-sha256', salt: base64Encode(salt), iter: ITER };
     const rkek = await pbkdf2Sha256(utf8Encode(recoveryCode), salt, ITER, 32);

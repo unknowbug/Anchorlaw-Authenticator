@@ -8,6 +8,8 @@ import { KeyManager } from '../service/key-manager';
 import { TotpItem, AppSettings, defaultSettings } from '../model/types';
 import { generateTotp, remainingSeconds, decodeBase32 } from '../core/totp';
 import { hmacFn, randomBytes } from '../core/crypto-harmony';
+import { L2Service } from '../service/l2-service';
+import { MigrationItem, buildMigrationUris } from '../core/migration';
 
 interface CodeView {
   id: string;
@@ -38,8 +40,20 @@ struct Index {
   @State fAccount: string = '';
   @State fSecret: string = '';
   @State formError: string = '';
+  @State l2Enabled: boolean = false;
+  @State l2Pass: string = '';
+  @State l2Pass2: string = '';
+  @State l2Error: string = '';
+  @State l2Recovery: string = '';
+  @State l2Unlocked: boolean = false;
+  @State l2Busy: boolean = false;
+  @State transferUris: string[] = [];
+  @State transferIdx: number = 0;
   private store: VaultStore | null = null;
   private keys: KeyManager | null = null;
+  private l2: L2Service | null = null;
+  private vaultId: string = '';
+  private deviceId: string = '';
   private timer: number = -1;
 
   aboutToAppear(): void {
@@ -60,6 +74,13 @@ struct Index {
     if (this.store === null) return;
     this.items = await this.store.loadItems();
     this.settings = await this.store.loadSettings();
+    this.vaultId = await this.store.getOrCreateVaultId();
+    this.deviceId = await this.store.getOrCreateDeviceId();
+    if (this.keys !== null) {
+      this.l2 = new L2Service(getContext(this) as common.UIAbilityContext, this.keys, this.vaultId);
+      const st = await this.l2.loadState();
+      this.l2Enabled = st !== null;
+    }
     this.startTimer();
     await this.refreshCodes();
   }
@@ -479,6 +500,22 @@ struct Index {
         }.width('100%').height(56).padding({ left: 16, right: 16 }).backgroundColor('#FFFFFF')
       }.borderRadius(18).margin({ left: 16, right: 16 })
 
+      Column() {
+        Button('L2 备份加密设置').width('100%').height(48).margin({ top: 16 })
+          .onClick(() => { this.l2Error = ''; this.l2Recovery = ''; this.page = 'l2'; })
+        Button('转移账户（二维码）').width('100%').height(48).margin({ top: 4 })
+          .onClick(() => { this.buildTransfer(); })
+        Button('清空本机数据').width('100%').height(48).margin({ top: 4 }).backgroundColor('#FFFFFF').fontColor('#E84026')
+          .onClick(() => {
+            AlertDialog.show({
+              title: '清空本机数据？',
+              message: '将删除本机全部验证码条目与本地密钥。云端备份不受影响。此操作无法撤销。',
+              primaryButton: { value: '取消', action: () => {} },
+              secondaryButton: { value: '清空', fontColor: '#E84026', action: () => { this.clearLocal(); } },
+            })
+          })
+      }.padding({ left: 16, right: 16 })
+
       Blank()
       Row() {
         Button('验证码').layoutWeight(1).backgroundColor(Color.Transparent).fontColor('#8A9099')
@@ -488,6 +525,150 @@ struct Index {
       }.width('100%').height(56).backgroundColor('#FFFFFF')
     }
     .width('100%').height('100%').backgroundColor('#F1F3F5')
+  }
+
+
+  private async enableL2(): Promise<void> {
+    this.l2Error = '';
+    if (this.l2Pass !== this.l2Pass2) { this.l2Error = '两次输入不一致'; return; }
+    if (this.l2 === null) return;
+    this.l2Busy = true;
+    try {
+      const code = await this.l2.enable(this.l2Pass);
+      let grouped = '';
+      for (let i = 0; i < code.length; i += 4) {
+        if (i > 0) grouped += ' ';
+        grouped += code.substring(i, i + 4);
+      }
+      this.l2Recovery = grouped;
+      this.l2Enabled = true;
+      this.l2Unlocked = true;
+      this.l2Pass = '';
+      this.l2Pass2 = '';
+      this.settings.l2Enabled = true;
+      if (this.store !== null) await this.store.saveSettings(this.settings);
+    } catch (e) {
+      const msg = (e as Error).message;
+      this.l2Error = msg.length > 0 ? msg : '启用失败';
+    }
+    this.l2Busy = false;
+  }
+
+  private async unlockL2(): Promise<void> {
+    if (this.l2 === null) return;
+    this.l2Busy = true;
+    this.l2Error = '';
+    const ok = await this.l2.unlock(this.l2Pass);
+    if (!ok) this.l2Error = '口令错误';
+    this.l2Unlocked = ok;
+    this.l2Pass = '';
+    this.l2Busy = false;
+  }
+
+  private async buildTransfer(): Promise<void> {
+    const arr: MigrationItem[] = [];
+    for (const it of this.items) {
+      arr.push({
+        issuer: it.issuer, account: it.account, secret: decodeBase32(it.secret),
+        algorithm: it.algorithm, digits: it.digits,
+      });
+    }
+    const bid = Math.floor(Math.random() * 0xffffffff) >>> 0;
+    this.transferUris = buildMigrationUris(arr, bid);
+    this.transferIdx = 0;
+    this.page = 'transfer';
+  }
+
+  private async clearLocal(): Promise<void> {
+    if (this.store !== null) await this.store.clearLocal();
+    this.items = [];
+    this.codes = [];
+    this.settings = defaultSettings();
+    this.l2Enabled = false;
+    this.l2Unlocked = false;
+    this.l2Recovery = '';
+    this.vaultId = '';
+    await this.boot();
+    this.page = 'vault';
+    promptAction.showToast({ message: '已清空本机数据' });
+  }
+
+  @Builder
+  l2View() {
+    Column() {
+      Row() {
+        Button('‹ 返回').backgroundColor(Color.Transparent).fontColor('#182431')
+          .onClick(() => { this.page = 'settings'; })
+        Text('隐私口令（L2）').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 })
+      }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
+
+      if (this.l2Recovery.length > 0) {
+        Column() {
+          Text('恢复码 · 仅显示这一次').fontSize(17).fontWeight(FontWeight.Medium).fontColor('#182431')
+          Text('请抄下并离线保存；恢复备份时若隐私口令与恢复码都已遗失，云端备份将无法恢复。')
+            .fontSize(13).fontColor('#5E6670').margin({ top: 10 })
+          Text('本页允许截屏保存。').fontSize(12).fontColor('#8A9099').margin({ top: 6 })
+          Text(this.l2Recovery).fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431')
+            .margin({ top: 24, bottom: 24 })
+          Button('我已抄写并妥善保存').onClick(() => { this.l2Recovery = ''; this.page = 'settings'; })
+        }.width('100%').padding(24).alignItems(HorizontalAlign.Start)
+      } else if (!this.l2Enabled) {
+        Column() {
+          Text('启用后，云端备份会用口令再加密一层；服务端无法解密。').fontSize(13).fontColor('#5E6670')
+          TextInput({ placeholder: '口令（至少 10 位）', text: this.l2Pass })
+            .type(InputType.Password).onChange((v: string) => { this.l2Pass = v; }).margin({ top: 16 })
+          TextInput({ placeholder: '确认口令', text: this.l2Pass2 })
+            .type(InputType.Password).onChange((v: string) => { this.l2Pass2 = v; }).margin({ top: 10 })
+          if (this.l2Error.length > 0) {
+            Text(this.l2Error).fontSize(12).fontColor('#E84026').margin({ top: 8 })
+          }
+          Button(this.l2Busy ? '处理中…' : '启用隐私口令').width('100%').margin({ top: 20 })
+            .enabled(!this.l2Busy).onClick(() => { this.enableL2(); })
+        }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
+      } else {
+        Column() {
+          Text('L2 云端备份加密已开启').fontSize(16).fontWeight(FontWeight.Medium).fontColor('#182431')
+          TextInput({ placeholder: '输入隐私口令解锁备份', text: this.l2Pass })
+            .type(InputType.Password).onChange((v: string) => { this.l2Pass = v; }).margin({ top: 16 })
+          if (this.l2Error.length > 0) {
+            Text(this.l2Error).fontSize(12).fontColor('#E84026').margin({ top: 8 })
+          }
+          Button(this.l2Unlocked ? '已解锁（会话中）' : (this.l2Busy ? '处理中…' : '解锁')).width('100%').margin({ top: 16 })
+            .enabled(!this.l2Busy).onClick(() => { this.unlockL2(); })
+        }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
+      }
+    }.width('100%').height('100%').backgroundColor('#F1F3F5')
+  }
+
+  @Builder
+  transferView() {
+    Column() {
+      Row() {
+        Button('‹ 返回').backgroundColor(Color.Transparent).fontColor('#182431')
+          .onClick(() => { this.page = 'settings'; this.transferUris = []; })
+        Text('转移账户').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 })
+      }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
+
+      if (this.transferUris.length === 0) {
+        Column() {
+          Text('没有可转移的条目').fontSize(15).fontColor('#5E6670')
+        }.layoutWeight(1).justifyContent(FlexAlign.Center)
+      } else {
+        Column() {
+          Text('用新设备扫描下方二维码').fontSize(13).fontColor('#5E6670')
+          QRCode(this.transferUris[this.transferIdx]).width(220).height(220).margin({ top: 16 })
+          Text('第 ' + (this.transferIdx + 1).toString() + ' / ' + this.transferUris.length.toString() + ' 个二维码 · 共 ' + this.items.length.toString() + ' 个条目')
+            .fontSize(12).fontColor('#8A9099').margin({ top: 16 })
+          Text('导入后请在新旧设备上核对同一账户的验证码是否一致；不一致则该条目迁移失败。')
+            .fontSize(12).fontColor('#5E6670').margin({ top: 12 }).padding({ left: 24, right: 24 })
+          Text('二维码包含明文密钥；离开本页立即失效。').fontSize(12).fontColor('#8A9099').margin({ top: 8 })
+          if (this.transferIdx + 1 < this.transferUris.length) {
+            Button('下一个二维码').width(220).margin({ top: 20 })
+              .onClick(() => { this.transferIdx = this.transferIdx + 1; })
+          }
+        }.layoutWeight(1).justifyContent(FlexAlign.Center)
+      }
+    }.width('100%').height('100%').backgroundColor('#F1F3F5')
   }
 
   build() {

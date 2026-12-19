@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { generateTotp, decodeBase32, truncate, counterBytes, remainingSeconds, remainingRatio } from '../app/entry/src/main/ets/core/totp.ts';
+import { generateTotp, decodeBase32, truncate, counterBytes, remainingSeconds, remainingRatio } from './totp.ts';
 
 const hmac = (alg, key, msg) => {
   const a = alg === 'SHA1' ? 'sha1' : alg === 'SHA256' ? 'sha256' : 'sha512';

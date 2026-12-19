@@ -131,7 +131,7 @@ export function validateBackupPayload(p: unknown): BackupPayload {
   if (typeof o.exported_at !== 'number' || typeof o.device_id !== 'string') throw new Error('INVALID_PAYLOAD');
   if (!Array.isArray(o.items) || o.items.length > 2000) throw new Error('TOO_MANY_ITEMS');
   for (const it of o.items) validateBackupItem(it);
-  return p as BackupPayload;
+  return p as unknown as BackupPayload;
 }
 
 export function parseBackupPayload(json: string): BackupPayload {

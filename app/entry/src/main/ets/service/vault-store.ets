@@ -3,10 +3,13 @@ import { preferences } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
 import { TotpItem, AppSettings, defaultSettings } from '../model/types';
 import { KeyManager } from './key-manager';
+import { util } from '@kit.ArkTS';
 
 const PREF_NAME = 'aa_vault';
 const KEY_ITEMS_BOX = 'items_box_v1';
 const KEY_SETTINGS = 'settings_v1';
+const KEY_VAULT_ID = 'vault_id';
+const KEY_DEVICE_ID = 'device_id';
 const AAD_ITEMS = 'anchorlaw-auth|vault|2|items';
 const AAD_SETTINGS = 'anchorlaw-auth|vault|2|settings';
 
@@ -71,6 +74,28 @@ export class VaultStore {
     const box = await this.keys.seal(JSON.stringify(s), AAD_SETTINGS);
     await p.put(KEY_SETTINGS, box);
     await p.flush();
+  }
+
+  async getOrCreateVaultId(): Promise<string> {
+    const p = await this.getPrefs();
+    let v = await p.get(KEY_VAULT_ID, '') as string;
+    if (v.length === 0) {
+      v = util.generateRandomUUID(false);
+      await p.put(KEY_VAULT_ID, v);
+      await p.flush();
+    }
+    return v;
+  }
+
+  async getOrCreateDeviceId(): Promise<string> {
+    const p = await this.getPrefs();
+    let v = await p.get(KEY_DEVICE_ID, '') as string;
+    if (v.length === 0) {
+      v = util.generateRandomUUID(false);
+      await p.put(KEY_DEVICE_ID, v);
+      await p.flush();
+    }
+    return v;
   }
 
   async clearLocal(): Promise<void> {
