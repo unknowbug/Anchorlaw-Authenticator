@@ -100,17 +100,28 @@ export class VaultStore {
 
   async appendAudit(entryJson: string): Promise<void> {
     try {
-      const p = await this.getPrefs();
-      const box = await p.get('audit_log', '') as string;
+      const ap = await preferences.getPreferences(this.ctx, 'aa_audit');
+      const box = await ap.get('audit_log', '') as string;
       let arr: string[] = [];
       if (box.length > 0) {
-        try { arr = JSON.parse(await this.keys.open(box, 'anchorlaw-auth|audit|2')) as string[]; } catch (e) { arr = []; }
+        try { arr = JSON.parse(await this.keys.openAudit(box)) as string[]; } catch (e) { arr = []; }
       }
       arr.push(entryJson);
-      await p.put('audit_log', await this.keys.seal(JSON.stringify(arr), 'anchorlaw-auth|audit|2'));
-      await p.flush();
+      await ap.put('audit_log', await this.keys.sealAudit(JSON.stringify(arr)));
+      await ap.flush();
     } catch (e) {
-      // 留痕失败不阻塞主流程（应记录，待后续接日志）
+      // 留痕失败不阻塞主流程
+    }
+  }
+
+  async loadAudit(): Promise<string[]> {
+    try {
+      const ap = await preferences.getPreferences(this.ctx, 'aa_audit');
+      const box = await ap.get('audit_log', '') as string;
+      if (box.length === 0) return [];
+      return JSON.parse(await this.keys.openAudit(box)) as string[];
+    } catch (e) {
+      return [];
     }
   }
 
@@ -124,6 +135,7 @@ export class VaultStore {
     }
     return v;
   }
+
 
   async clearLocal(): Promise<void> {
     const p = await this.getPrefs();

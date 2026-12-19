@@ -282,6 +282,8 @@ export class L2Service {
   async disable(): Promise<void> {
     const p = await this.getPrefs();
     await p.delete(KEY_STATE);
+    await p.put('fail_count', 0);
+    await p.put('lock_until', 0);
     await p.flush();
     this.dek = null;
   }

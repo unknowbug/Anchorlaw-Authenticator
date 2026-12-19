@@ -12,7 +12,7 @@ import { TotpItem, AppSettings, defaultSettings, OtpAlgorithm } from '../model/t
 import { generateTotp, remainingSeconds, decodeBase32, encodeBase32 } from '../core/totp';
 import { hmacFn, randomBytes } from '../core/crypto-harmony';
 import { L2Service } from '../service/l2-service';
-import { MigrationItem, buildMigrationUris, parseMigrationUri, parseOtpAuthUri, formatOtpAuthUri, OtpAuthParam } from '../core/migration';
+import { MigrationItem, buildMigrationUris, buildMigrationUrisWithStats, parseMigrationUri, parseOtpAuthUri, formatOtpAuthUri, OtpAuthParam } from '../core/migration';
 import { SystemSecurity, AntiPeepMonitor, SuperPrivacyMonitor } from '../service/system-security';
 import { StubCloudTransport } from '../service/cloud-transport';
 import { BackupController } from '../service/backup-controller';
@@ -113,6 +113,7 @@ struct Index {
   @State l2Busy: boolean = false;
   @State transferUris: string[] = [];
   @State transferIdx: number = 0;
+  @State transferSkipped: number = 0;
   @State antiPeepHidden: boolean = false;
   @State superPrivacyOn: boolean = false;
   @State searchOpen: boolean = false;
@@ -185,7 +186,10 @@ struct Index {
     } catch (e) {
       this.items = [];
       this.settings = defaultSettings();
-      promptAction.showToast({ message: '本机数据读取失败，请稍后重试' });
+      this.locked = true;
+      this.gateError = '本机数据读取失败，已锁定';
+      promptAction.showToast({ message: '本机数据读取失败，已锁定' });
+      return;
     }
     this.vaultId = await this.store.getOrCreateVaultId();
     this.deviceId = await this.store.getOrCreateDeviceId();
@@ -1235,9 +1239,14 @@ struct Index {
       });
     }
     const bid = Math.floor(Math.random() * 0xffffffff) >>> 0;
-    this.transferUris = buildMigrationUris(arr, bid);
+    const res = buildMigrationUrisWithStats(arr, bid);
+    this.transferUris = res.uris;
+    this.transferSkipped = res.skipped;
     this.transferIdx = 0;
     this.page = 'transfer';
+    if (res.skipped > 0) {
+      promptAction.showToast({ message: '已跳过 ' + res.skipped.toString() + ' 个超长或非法条目' });
+    }
     if (this.store !== null) {
       await this.store.appendAudit(JSON.stringify({
         t: Date.now(), op: 'transfer_qr', items: this.items.length, batches: this.transferUris.length,
@@ -1432,6 +1441,7 @@ struct Index {
       if (arr === undefined) { arr = []; }
       arr.push(this.pendingBatchIndex);
       this.batchSeen.set(this.pendingBatchId, arr);
+      if (this.batchSeen.size > 8) this.batchSeen.clear();
       this.importMigration(this.pendingMigration);
     } else if (a === 'delete_item') {
       this.deleteSelected();
@@ -1850,7 +1860,7 @@ struct Index {
             QRCode(this.transferUris[this.transferIdx]).width(220).height(220)
           }.backgroundColor('#FFFFFF').borderRadius(18).padding(16).margin({ top: 14 })
 
-          Text('第 ' + (this.transferIdx + 1).toString() + ' / ' + this.transferUris.length.toString() + ' 个二维码 · 共 ' + this.items.length.toString() + ' 个条目')
+          Text('第 ' + (this.transferIdx + 1).toString() + ' / ' + this.transferUris.length.toString() + ' 个二维码 · 共 ' + (this.items.length - this.transferSkipped).toString() + ' 个条目')
             .fontSize(12).fontColor('#8A9099').margin({ top: 16 })
 
           if (this.transferIdx + 1 < this.transferUris.length) {
