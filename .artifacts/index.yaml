@@ -50,3 +50,15 @@ entries:
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.6：新增 L2 状态页（16）与设置页启用 L2 提醒窗（17）'
+  - id: 'ui-design:mockups-v0.8'
+    path: '../../design/README.md'
+    kind: mockup
+    status: draft
+    target_module: unassigned
+    note: 'UI 稿 v0.8：云备份四态（未登录/已登录无备份/覆盖确认/空库自动恢复）、Google 兼容转移二维码页（禁截屏）、导入预览；23 画板'
+  - id: 'security-review:qr-transfer-001'
+    path: '../.investigations/ui-design-alignment/security-review-001.md'
+    kind: review
+    status: draft
+    target_module: unassigned
+    note: '转移二维码 + 云备份安全审查：格式时效（otp_export 2024-01-16 / otpa 2026-11-02）、威胁对策、HarmonyOS setWindowPrivacyMode 实现要点与验收清单'

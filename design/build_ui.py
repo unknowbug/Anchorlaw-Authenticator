@@ -613,31 +613,164 @@ def screen_recovery(p):
     return ch
 
 
-def screen_backup(p):
+def qr_pseudo(x, y, box, seed="transfer", color="#182431"):
+    """MOCK 用伪二维码（真机用迁移码生成；这里只画出样子）。"""
+    import random
+    n = 25
+    m = box / n
+    rnd = random.Random(seed)
+    grid = [[rnd.random() < 0.48 for _ in range(n)] for _ in range(n)]
+
+    def finder(r0, c0):
+        for i in range(7):
+            for j in range(7):
+                dark = (i in (0, 6) or j in (0, 6)) or (2 <= i <= 4 and 2 <= j <= 4)
+                grid[r0 + i][c0 + j] = dark
+
+    finder(0, 0)
+    finder(0, n - 7)
+    finder(n - 7, 0)
+    parts = []
+    for r in range(n):
+        for c in range(n):
+            if grid[r][c]:
+                px, py = c * m, r * m
+                parts.append(f"M{px:.2f} {py:.2f}h{m:.2f}v{m:.2f}h{-m:.2f}Z")
+    return V(x, y, " ".join(parts), (0, 0, box, box), 1.0, fill=color, name="QR")
+
+
+def screen_backup_logged_out(p):
     ch = status_bar(p)
     ch += icon_back(16, 50, p["t1"])
     ch.append(T(48, 50, "备份与恢复", 20, p["t1"], weight=FONT_SEMI))
-    y = 104
-    ch.append(T(20, y, "华为账号", 12, p["t3"]))
-    ch.append(R(16, y + 22, W - 32, 120, p["surface"], r=18))
-    ch.append(T(32, y + 40, "使用华为账号备份，无需额外口令", 14, p["t1"]))
-    ch.append(T(32, y + 64, "云端文件为密文；服务端托管密钥，可解密。", 12, p["t2"]))
-    ch.append(R(32, y + 92, W - 64, 36, p["brand"], r=18))
-    ch.append(T(32, y + 101, "绑定华为账号", 14, p["on_brand"], weight=FONT_SEMI, w=W - 64, align="center"))
-    y = 262
-    ch.append(T(20, y, "云备份", 12, p["t3"]))
-    ch.append(R(16, y + 22, W - 32, 148, p["surface"], r=18))
-    ch.append(T(32, y + 40, "上次备份：尚未备份", 14, p["t1"]))
-    ch.append(T(32, y + 62, "备份包含全部 TOTP 条目（L1）。", 12, p["t2"]))
-    ch.append(R(32, y + 92, W - 64, 36, p["surface2"], r=18))
-    ch.append(T(32, y + 101, "立即备份", 14, p["t1"], weight=FONT_SEMI, w=W - 64, align="center"))
-    y = 444
-    ch.append(T(20, y, "高敏条目备份（L2）", 12, p["t3"]))
-    ch.append(R(16, y + 22, W - 32, 120, p["surface"], r=18))
-    ch.append(T(32, y + 40, "需要隐私口令，服务端无法解密", 14, p["t1"]))
-    ch.append(T(32, y + 62, "目前有 1 个高敏条目。", 12, p["t2"]))
-    ch.append(R(32, y + 80, W - 64, 36, p["surface2"], r=18))
-    ch.append(T(32, y + 89, "立即备份（需口令）", 14, p["t1"], weight=FONT_SEMI, w=W - 64, align="center"))
+    ch.append(T(20, 104, "华为账号", 12, p["t3"]))
+    ch.append(R(16, 126, W - 32, 150, p["surface"], r=18))
+    ch.append(T(32, 146, "未登录", 15, p["t1"], weight=FONT_SEMI))
+    ch.append(T(32, 172, "登录后可手动上传备份；不会自动上传。", 12, p["t2"]))
+    ch.append(R(32, 204, W - 64, 40, p["brand"], r=20))
+    ch.append(T(32, 215, "登录华为账号", 14, p["on_brand"], weight=FONT_SEMI, w=W - 64, align="center"))
+    ch.append(T(20, 300, "云端备份", 12, p["t3"]))
+    ch.append(R(16, 322, W - 32, 118, p["surface"], r=18))
+    rows = [("云端备份", "—"), ("自动上传", "从不"), ("空库时自动恢复", "开启")]
+    for i, (k, v) in enumerate(rows):
+        ry = 322 + 10 + i * 33
+        ch.append(T(32, ry, k, 14, p["t1"]))
+        ch.append(T(180, ry, v, 12, p["t2"], w=148, align="right"))
+    ch.append(T(20, 470, "服务器只保留一份备份。手动上传前会检查云端；已有备份时询问是否覆盖。仅当本机没有任何条目且已登录时，才会自动下载云端备份。",
+                12, p["t3"], w=W - 40, lh=18))
+    return ch
+
+
+def screen_backup_logged_in(p, has_backup=False):
+    ch = status_bar(p)
+    ch += icon_back(16, 50, p["t1"])
+    ch.append(T(48, 50, "备份与恢复", 20, p["t1"], weight=FONT_SEMI))
+    ch.append(T(20, 104, "华为账号", 12, p["t3"]))
+    ch.append(R(16, 126, W - 32, 76, p["surface"], r=18))
+    ch.append(T(32, 142, "已登录", 15, p["t1"], weight=FONT_SEMI))
+    ch.append(T(140, 144, "138****8888", 12, p["t2"], w=188, align="right"))
+    ch.append(T(32, 168, "退出登录", 12, p["brand"]))
+    ch.append(T(20, 226, "云端备份", 12, p["t3"]))
+    ch.append(R(16, 248, W - 32, 190, p["surface"], r=18))
+    rows = [("云端备份", "已有备份" if has_backup else "无备份"),
+            ("上次备份", "2026-12-18 21:30" if has_backup else "—"),
+            ("条目数", "12 个" if has_backup else "—")]
+    for i, (k, v) in enumerate(rows):
+        ry = 262 + i * 34
+        ch.append(T(32, ry, k, 14, p["t1"]))
+        ch.append(T(180, ry, v, 12, p["t2"], w=148, align="right"))
+        if i < 2:
+            ch.append(R(32, ry + 26, W - 64, 0.5, p["divider"]))
+    ch.append(R(32, 376, W - 64, 40, p["brand"], r=20))
+    ch.append(T(32, 387, "上传并覆盖备份" if has_backup else "上传备份", 14, p["on_brand"],
+                weight=FONT_SEMI, w=W - 64, align="center"))
+    ch.append(T(20, 456, "不会自动上传。上传前会检查云端；已有备份时将先询问是否覆盖。", 12, p["t3"], w=W - 40, lh=18))
+    return ch
+
+
+def screen_backup_overwrite(p):
+    ch = screen_backup_logged_in(p, has_backup=True)
+    ch.append(R(0, 0, W, H, "#0000008C"))
+    dx, dy, dw, dh = 28, 246, 304, 290
+    ch.append(R(dx, dy, dw, dh, p["surface"], r=20))
+    ch.append(T(dx + 24, dy + 24, "服务器上已存在备份", 17, p["t1"], weight=FONT_SEMI))
+    ch.append(T(dx + 24, dy + 62,
+                "云端已有一份备份：\n2026-12-18 21:30 · 12 个条目\n\n覆盖后旧备份将被替换，且无法找回。是否覆盖？",
+                13, p["t2"], w=dw - 48, lh=21))
+    ch.append(R(dx + 24, dy + 204, dw - 48, 0.5, p["divider"]))
+    ch.append(R(dx + dw / 2, dy + 218, 0.5, 42, p["divider"]))
+    ch.append(T(dx, dy + 230, "取消", 16, p["t2"], w=dw / 2, align="center"))
+    ch.append(T(dx + dw / 2, dy + 230, "覆盖上传", 16, p["danger"], weight=FONT_SEMI, w=dw / 2, align="center"))
+    return ch
+
+
+def screen_auto_restore(p):
+    ch = screen_vault(p, show=False)
+    tw = 280
+    tx = (W - tw) / 2
+    ch.append(R(tx, 96, tw, 40, p["t1"], r=20))
+    ch.append(T(tx, 107, "已从云端备份恢复 12 个条目", 13, "#FFFFFF", w=tw, align="center"))
+    return ch
+
+
+def screen_transfer_entry(p):
+    ch = status_bar(p)
+    ch += icon_back(16, 50, p["t1"])
+    ch.append(T(48, 50, "转移账户", 20, p["t1"], weight=FONT_SEMI))
+    ch.append(T(20, 104, "换机时把账户转移到新设备。二维码只在屏幕上短暂显示，不保存为文件。", 13, p["t2"], w=W - 40, lh=20))
+    ch.append(R(16, 176, W - 32, 96, p["surface"], r=18))
+    ch.append(T(32, 196, "生成转移二维码", 17, p["t1"], weight=FONT_SEMI))
+    ch.append(T(32, 224, "在新设备上用 Google Authenticator 或本应用扫码导入", 12, p["t2"]))
+    ch += icon_chevron(W - 40, 214, p["t3"], 18)
+    ch.append(R(16, 288, W - 32, 96, p["surface"], r=18))
+    ch.append(T(32, 308, "扫描二维码导入", 17, p["t1"], weight=FONT_SEMI))
+    ch.append(T(32, 336, "扫描旧设备显示的转移二维码", 12, p["t2"]))
+    ch += icon_chevron(W - 40, 326, p["t3"], 18)
+    ch.append(T(20, 420, "兼容 Google Authenticator 迁移码（6/8 位、30 秒周期）；7 位码不支持。生成前需要系统 PIN 验证。",
+                12, p["t3"], w=W - 40, lh=18))
+    return ch
+
+
+def screen_transfer_qr(p):
+    ch = status_bar(p)
+    ch += icon_back(16, 50, p["t1"])
+    ch.append(T(48, 50, "转移账户", 20, p["t1"], weight=FONT_SEMI))
+    # privacy banner
+    bw2 = 196
+    ch.append(R((W - bw2) / 2, 96, bw2, 30, p["brand_tint"], r=15))
+    ch += icon_lock((W - bw2) / 2 + 14, 103, p["brand"], 16)
+    ch.append(T((W - bw2) / 2 + 36, 104, "已禁止截屏与录屏", 12, p["brand"], weight=FONT_MED))
+    ch.append(T(0, 140, "用新设备扫描下方二维码", 13, p["t2"], w=W, align="center"))
+    # QR panel
+    ch.append(R(64, 168, 232, 232, p["surface"], r=20))
+    ch.append(qr_pseudo(80, 184, 200))
+    ch.append(T(0, 416, "28 秒后自动关闭", 14, p["t1"], w=W, align="center"))
+    ch.append(T(0, 442, "第 1 / 1 个二维码 · 共 5 个条目", 12, p["t3"], w=W, align="center"))
+    ch.append(T(30, 480, "二维码包含明文密钥，请勿截图或让他人查看；离开本页立即失效。",
+                12, p["t3"], w=W - 60, align="center", lh=18))
+    ch.append(R(16, 724, W - 32, 48, p["brand"], r=24))
+    ch.append(T(16, 737, "关闭", 16, p["on_brand"], weight=FONT_SEMI, w=W - 32, align="center"))
+    return ch
+
+
+def screen_transfer_import(p):
+    ch = status_bar(p)
+    ch += icon_back(16, 50, p["t1"])
+    ch.append(T(48, 50, "导入转移账户", 20, p["t1"], weight=FONT_SEMI))
+    ch.append(T(20, 104, "已扫描到 3 个条目 · 来源：Google Authenticator 迁移码", 12, p["t2"], w=W - 40))
+    items = [("GitHub", "me@x.com", "G", "#24292F"), ("AWS", "root@corp", "A", "#ED6F21"),
+             ("Google", "alice@gmail.com", "G", "#1A73E8")]
+    y = 140
+    for issuer, acct, letter, color in items:
+        ch.append(R(16, y, W - 32, 68, p["surface"], r=18))
+        ch += avatar(32, y + 14, 40, letter, color)
+        ch.append(T(84, y + 12, issuer, 15, p["t1"], weight=FONT_SEMI))
+        ch.append(T(84, y + 36, acct, 12, p["t2"]))
+        y += 78
+    ch.append(T(20, 404, "导入不会自动删除旧设备上的条目；导入后请在旧设备中移除。", 12, p["t3"], w=W - 40, lh=18))
+    ch.append(T(0, 470, "重新扫描", 14, p["brand"], w=W, align="center"))
+    ch.append(R(16, 724, W - 32, 48, p["brand"], r=24))
+    ch.append(T(16, 737, "导入 3 个条目", 16, p["on_brand"], weight=FONT_SEMI, w=W - 32, align="center"))
     return ch
 
 
@@ -670,13 +803,19 @@ SCREENS = [
     ("08_Settings", lambda p: screen_settings(p), LIGHT),
     ("09_L2_Setup", lambda p: screen_l2_setup(p), LIGHT),
     ("10_RecoveryCode", lambda p: screen_recovery(p), LIGHT),
-    ("11_Backup", lambda p: screen_backup(p), LIGHT),
-    ("12_Vault_Dark", lambda p: screen_vault(p, show=False), DARK),
-    ("13_Vault_Dark_ShowCodes", lambda p: screen_vault(p, show=True), DARK),
-    ("14_PassphraseSheet", lambda p: screen_sheet(p), LIGHT),
-    ("15_TierConfirm", lambda p: screen_tier_dialog(p), LIGHT),
-    ("16_L2Status", lambda p: screen_l2_status(p), LIGHT),
-    ("17_L2Confirm", lambda p: screen_l2_confirm(p), LIGHT),
+    ("11_Backup_LoggedOut", lambda p: screen_backup_logged_out(p), LIGHT),
+    ("12_Backup_LoggedIn", lambda p: screen_backup_logged_in(p, has_backup=False), LIGHT),
+    ("13_Backup_Overwrite", lambda p: screen_backup_overwrite(p), LIGHT),
+    ("14_AutoRestore_Toast", lambda p: screen_auto_restore(p), LIGHT),
+    ("15_Transfer_Entry", lambda p: screen_transfer_entry(p), LIGHT),
+    ("16_Transfer_QR", lambda p: screen_transfer_qr(p), LIGHT),
+    ("17_Transfer_Import", lambda p: screen_transfer_import(p), LIGHT),
+    ("18_TierConfirm", lambda p: screen_tier_dialog(p), LIGHT),
+    ("19_L2Status", lambda p: screen_l2_status(p), LIGHT),
+    ("20_L2Confirm", lambda p: screen_l2_confirm(p), LIGHT),
+    ("21_PassphraseSheet", lambda p: screen_sheet(p), LIGHT),
+    ("22_Vault_Dark", lambda p: screen_vault(p, show=False), DARK),
+    ("23_Vault_Dark_ShowCodes", lambda p: screen_vault(p, show=True), DARK),
 ]
 
 

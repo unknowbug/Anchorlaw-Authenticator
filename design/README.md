@@ -1,56 +1,67 @@
-# UI 设计稿 v0.7（FigCraft）
+# UI 设计稿 v0.8（FigCraft）
 
-锚点：主界面沿用微软验证器（Microsoft Authenticator）的卡片列表骨架，配色/圆角/字重按本项目 token（鸿蒙蓝 #0A59F7）调整。
+产品英文名：**Anchorlaw-Authenticator**（中文暂用「AA 验证器」）。主界面沿用微软验证器的卡片列表骨架，配色为项目 token（鸿蒙蓝 #0A59F7）。
 
 ## 文件
 
 | 路径 | 说明 |
 |---|---|
-| `figcraft/Anchorlaw-Authenticator-v0.7.figcraft` | 设计源文件（17 个画板，可用 FigCraft 桌面端打开继续编辑） |
+| `figcraft/Anchorlaw-Authenticator-v0.8.figcraft` | 设计源文件（23 个画板，可在 FigCraft 桌面端打开继续编辑；副本在 ~/Documents/） |
 | `scripts/screens.json` | FigCraft 命令脚本（由 `build_ui.py` 生成） |
-| `build_ui.py` | 生成器：改布局/文案后重跑即可 |
+| `build_ui.py` | 生成器：改布局/文案后重跑 |
 | `exports/*.png` | 每个画板一张 360×800 渲染图 |
-| `exports/00_Overview.png` | 全部 17 个画板横排总览（4980×800） |
+| `exports/00_Overview.png` | 全部画板横排总览 |
 
 ## 画板
 
 | 画板 | 页面 |
 |---|---|
 | 01_Gate | 门控锁屏（系统认证入口） |
-| 02_Vault | 验证码列表（主界面，**默认：只显示账号信息，不显示码**） |
+| 02_Vault | 验证码列表（默认：只显示账号信息，不显示码） |
 | 03_Vault_Empty | 空态 |
-| 04_Detail | 条目详情（点条目后才显示大码 + 倒计时环；不再显示算法/位数/周期，仅保留高敏开关） |
-| 05_PlusMenu | 右上「+」弹出菜单：扫描二维码 / 手动输入密钥 / 从相册选择 / **显示一次性密码（开关，默认关）** |
-| 06_Vault_ShowCodes | 「显示一次性密码」打开后的列表：码与倒计时环在账号信息的下一行，同一张 Panel 内 |
-| 07_ManualAdd | 手动输入密钥（高级项展开） |
+| 04_Detail | 条目详情（点条目后才有大码 + 倒计时环；无算法/位数/周期；仅高敏开关） |
+| 05_PlusMenu | 右上「+」菜单：扫码 / 手动输入 / 相册 / **显示一次性密码（开关，默认关）** |
+| 06_Vault_ShowCodes | 「显示一次性密码」打开：码 + 倒计时环在账号信息下一行，同一 Panel |
+| 07_ManualAdd | 手动输入（位数只有 6 / 8） |
 | 08_Settings | 设置（Tab 1） |
-| 09_L2_Setup | 设置隐私口令（L2） |
+| 09_L2_Setup | 设置隐私口令（L2，带知晓勾选框） |
 | 10_RecoveryCode | 恢复码（仅显示一次） |
-| 11_Backup | 备份与恢复（L1 / L2） |
-| 12_Vault_Dark | 主界面深色（默认隐藏码） |
-| 13_Vault_Dark_ShowCodes | 主界面深色（显示码模式） |
-| 14_PassphraseSheet | 口令输入半模态（叠加在详情上） |
-| 15_TierConfirm | 条目详情页：开启高敏（二级加密）时的提醒窗（恢复备份时隐私口令遗失则无法恢复该条 2FA 数据） |
-| 16_L2Status | 设置 → 隐私口令（L2）状态页（未启用） |
-| 17_L2Confirm | 设置页：点「启用隐私口令」后的同一口径提醒窗 → 继续进入 09_L2_Setup |
+| 11_Backup_LoggedOut | 备份与恢复 · 未登录华为账号 |
+| 12_Backup_LoggedIn | 备份与恢复 · 已登录无备份（手动「上传备份」；从不自动上传） |
+| 13_Backup_Overwrite | 服务器上已存在备份 → 警告 + 「覆盖上传」确认（只允许一份实体） |
+| 14_AutoRestore_Toast | 空库 + 已登录 → 自动下载云端备份（恢复提示） |
+| 15_Transfer_Entry | 转移账户入口：生成转移二维码 / 扫描二维码导入 |
+| 16_Transfer_QR | 转移二维码展示：禁截屏录屏（系统隐私模式）、30 秒倒计时、单屏一个码、无复制/保存 |
+| 17_Transfer_Import | 扫码导入预览（3 个条目 → 确认导入） |
+| 18_TierConfirm | 详情页开启高敏（二级加密）提醒窗（备份恢复口径） |
+| 19_L2Status | 设置 → 隐私口令（L2）状态页 |
+| 20_L2Confirm | 设置页启用 L2 的提醒窗（同口径） |
+| 21_PassphraseSheet | 口令输入半模态 |
+| 22_Vault_Dark | 主界面深色（默认隐藏码） |
+| 23_Vault_Dark_ShowCodes | 主界面深色（显示码模式） |
 
-## 列表两种状态
+## 关键规则（本稿已画进图里）
 
-- **默认（隐藏码）**：卡片高 76，左侧 44 头像 + 发行方/账号，右侧 chevron；点卡片进入详情看码。
-- **显示一次性密码（开关打开）**：卡片高 116；第一行头像 + 发行方/账号（+ 高敏标签），第二行是码（28 等宽）与倒计时环（26），仍在同一张 Panel 内。
-- 开关位置：右上「+」菜单最底部「显示一次性密码」。
+- **列表默认隐藏码**；「+」菜单里「显示一次性密码」开关打开后列表才显示全部码；码与倒计时环在账号信息下一行，同一 Panel。
+- **详情页**只保留高敏开关 + 删除，不显示算法/位数/周期。
+- **高敏 = tier=2 = L2 二次加密**；开启入口（详情页开关、设置页启用 L2）都先弹提醒窗（备份恢复时口令遗失无法恢复该条 2FA 数据；恢复码可代替；均遗失则永久无法恢复）。
+- **云备份**：登录华为账号后可**手动**上传；从不自动上传；上传前检查云端，已有备份必须确认**覆盖**（仅一份实体）；仅当本机为空且已登录时自动下载恢复。
+- **迁移**：Google 兼容迁移二维码（otpauth-migration）+ 单条 otpauth://；V1 不做本地文件导出导入。
+- **二维码展示页**：强制系统 PIN 认证后才生成；`setWindowPrivacyMode(true)`（需 `ohos.permission.PRIVACY_WINDOW`）成功后才渲染；30 秒倒计时自动关闭；离开/切后台立即失效；不落盘、不进剪贴板、不写日志。
+
+安全审查：`.investigations/ui-design-alignment/security-review-001.md`
 
 ## 重新生成
 
 ```bash
 python3 design/build_ui.py
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  run design/scripts/screens.json --out design/figcraft/Anchorlaw-Authenticator-v0.7.figcraft
+  run design/scripts/screens.json --out design/figcraft/Anchorlaw-Authenticator-v0.8.figcraft
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/Anchorlaw-Authenticator-v0.7.figcraft
+  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/Anchorlaw-Authenticator-v0.8.figcraft
 ```
 
-## 设计 token（本稿采用）
+## 设计 token
 
 | token | 浅色 | 深色 |
 |---|---|---|
@@ -66,5 +77,4 @@ flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.
 | danger | #E84026 | #FF6B5B |
 | divider | #E5E7EA | #33353A |
 
-排版：标题 28/700，卡片发行方 17/600，账号 13，码 28（列表）/54（详情）等宽数字，倒计时环 26（列表）/140（详情）。
-圆角：卡片 18，输入框/分段 12，按钮胶囊。
+字体：中文 Noto Sans CJK SC；码与恢复码 Liberation Mono（等宽）。圆角：卡片 18、输入框/分段 12、按钮胶囊。
