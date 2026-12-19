@@ -16,7 +16,11 @@ import { MigrationItem, buildMigrationUris, buildMigrationUrisWithStats, parseMi
 import { SystemSecurity, AntiPeepMonitor, SuperPrivacyMonitor } from '../service/system-security';
 import { StubCloudTransport, CloudTransport } from '../service/cloud-transport';
 import { HttpCloudTransport } from '../service/cloud-http';
+import { loginWithHuaweiID } from '../service/huawei-account';
 import { BackupController } from '../service/backup-controller';
+
+// 云端操作身份验证：false = 仅 PIN（D46，默认）；true 仅用于临时验证
+const DEV_CLOUD_AUTH_ALL = false;
 
 interface CodeView {
   id: string;
@@ -115,6 +119,7 @@ struct Index {
   @State transferUris: string[] = [];
   @State transferIdx: number = 0;
   @State transferSkipped: number = 0;
+  @State accountLoginBusy: boolean = false;
   @State antiPeepHidden: boolean = false;
   @State superPrivacyOn: boolean = false;
   @State searchOpen: boolean = false;
@@ -677,6 +682,11 @@ struct Index {
     }
   }
 
+  private cloudAuthTypes(): userAuth.UserAuthType[] {
+    if (DEV_CLOUD_AUTH_ALL) return this.chooseAuthTypes();
+    return [userAuth.UserAuthType.PIN];
+  }
+
   private async authThen(types: userAuth.UserAuthType[], action: () => void): Promise<void> {
     try {
       let level = userAuth.AuthTrustLevel.ATL4;
@@ -1179,7 +1189,7 @@ struct Index {
       Scroll() {
         Column() {
           Column() {
-            this.settingsRow('华为账号', '未绑定', () => { this.page = 'backup'; this.refreshBackupMeta(); })
+            this.settingsRow('华为账号', this.settings.lastAccountOpenid.length > 0 ? '已登录' : '未绑定', () => { this.page = 'backup'; this.refreshBackupMeta(); })
             Divider().color('#E5E7EA').margin({ left: 16, right: 16 })
             this.settingsRow('备份与恢复', this.backupTimeLabel(), () => { this.page = 'backup'; this.refreshBackupMeta(); })
             Divider().color('#E5E7EA').margin({ left: 16, right: 16 })
@@ -1279,7 +1289,54 @@ struct Index {
   }
 
   private devOpenid(): string {
-    return this.devAccount;
+    return this.settings.lastAccountOpenid.length > 0 ? this.settings.lastAccountOpenid : this.devAccount;
+  }
+
+  private maskOpenid(): string {
+    const o = this.settings.lastAccountOpenid;
+    if (o.length <= 8) return o;
+    return o.substring(0, 4) + '****' + o.substring(o.length - 4);
+  }
+
+  private async loginHuaweiAccount(): Promise<void> {
+    if (this.accountLoginBusy) return;
+    this.accountLoginBusy = true;
+    try {
+      const state = 'aa-' + Date.now().toString();
+      const info = await loginWithHuaweiID(getContext(this) as common.UIAbilityContext, state);
+      this.settings.lastAccountOpenid = info.openid;
+      this.settings.cloudCheckDone = false;
+      if (this.store !== null) await this.store.saveSettings(this.settings);
+      const apiBase = this.store !== null ? await this.store.getApiBase() : '';
+      if (apiBase.length > 0 && info.authCode.length > 0) {
+        const http = new HttpCloudTransport(apiBase);
+        await http.loadSession(getContext(this) as common.UIAbilityContext);
+        await http.exchange(info.authCode, info.state, '');
+      }
+      promptAction.showToast({ message: '华为账号已登录' });
+      await this.refreshBackupMeta();
+      await this.checkCloudOnUnlock();
+    } catch (e) {
+      promptAction.showToast({ message: '登录失败：' + (e as Error).message });
+    }
+    this.accountLoginBusy = false;
+  }
+
+  private async logoutHuaweiAccount(): Promise<void> {
+    const apiBase = this.store !== null ? await this.store.getApiBase() : '';
+    if (apiBase.length > 0) {
+      try {
+        const http = new HttpCloudTransport(apiBase);
+        await http.loadSession(getContext(this) as common.UIAbilityContext);
+        await http.logout();
+      } catch (e) {
+        // ignore
+      }
+    }
+    this.settings.lastAccountOpenid = '';
+    if (this.store !== null) await this.store.saveSettings(this.settings);
+    await this.refreshBackupMeta();
+    promptAction.showToast({ message: '已退出华为账号（本机条目保留）' });
   }
 
   private async refreshBackupMeta(): Promise<void> {
@@ -1367,14 +1424,23 @@ struct Index {
         Column() {
           Text('华为账号').fontSize(13).fontColor('#8A9099').width('100%').padding({ left: 20, top: 8, bottom: 6 })
           Column() {
-            Row() {
-              Column() {
-                Text('已登录').fontSize(16).fontWeight(FontWeight.Medium).fontColor('#182431')
-                Text('退出登录').fontSize(12).fontColor('#0A59F7').margin({ top: 2 })
-                  .onClick(() => { promptAction.showToast({ message: '开发模拟账号：接入华为账号后可退出' }); })
-              }.alignItems(HorizontalAlign.Start).layoutWeight(1)
-              Text('开发模拟账号').fontSize(13).fontColor('#5E6670')
-            }.width('100%').height(68).alignItems(VerticalAlign.Center)
+            if (this.settings.lastAccountOpenid.length > 0) {
+              Row() {
+                Column() {
+                  Text('已登录').fontSize(16).fontWeight(FontWeight.Medium).fontColor('#182431')
+                  Text('退出登录').fontSize(12).fontColor('#0A59F7').margin({ top: 2 })
+                    .onClick(() => { this.logoutHuaweiAccount(); })
+                }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+                Text(this.maskOpenid()).fontSize(13).fontColor('#5E6670')
+              }.width('100%').height(68).alignItems(VerticalAlign.Center)
+            } else {
+              Row() {
+                Text('未登录').fontSize(16).fontWeight(FontWeight.Medium).fontColor('#182431').layoutWeight(1)
+                Button(this.accountLoginBusy ? '登录中…' : '登录华为账号').height(36).fontSize(14)
+                  .enabled(!this.accountLoginBusy)
+                  .onClick(() => { this.loginHuaweiAccount(); })
+              }.width('100%').height(68).alignItems(VerticalAlign.Center)
+            }
           }.backgroundColor('#FFFFFF').borderRadius(18).padding({ left: 16, right: 16 }).margin({ left: 16, right: 16 })
 
           Text('数据情况').fontSize(13).fontColor('#8A9099').width('100%').padding({ left: 20, top: 16, bottom: 6 })
@@ -1401,11 +1467,11 @@ struct Index {
               .margin({ top: 12 }).enabled(!this.cloudBusy)
               .onClick(() => {
                 if (this.cloudMeta === '云端无备份') {
-                  this.authThen([userAuth.UserAuthType.PIN], () => { this.doUpload(false); });
+                  this.authThen(this.cloudAuthTypes(), () => { this.doUpload(false); });
                 } else if (this.cloudMeta === '未查询') {
                   this.refreshBackupMeta().then(() => {
                     if (this.cloudMeta === '云端无备份') {
-                      this.authThen([userAuth.UserAuthType.PIN], () => { this.doUpload(false); });
+                      this.authThen(this.cloudAuthTypes(), () => { this.doUpload(false); });
                     } else {
                       this.openDialog('服务器上已存在备份', '覆盖后旧备份将被替换，且无法找回。是否覆盖？', '覆盖上传', 'upload_overwrite', true);
                     }
@@ -1467,11 +1533,11 @@ struct Index {
     } else if (a === 'clear_local') {
       this.clearLocal();
     } else if (a === 'upload_overwrite') {
-      this.authThen([userAuth.UserAuthType.PIN], () => { this.doUpload(true); });
+      this.authThen(this.cloudAuthTypes(), () => { this.doUpload(true); });
     } else if (a === 'restore_overwrite') {
-      this.authThen([userAuth.UserAuthType.PIN], () => { this.doRestore(); });
+      this.authThen(this.cloudAuthTypes(), () => { this.doRestore(); });
     } else if (a === 'delete_cloud') {
-      this.authThen([userAuth.UserAuthType.PIN], () => { this.doDeleteCloud(); });
+      this.authThen(this.cloudAuthTypes(), () => { this.doDeleteCloud(); });
     } else if (a === 'l2_enable') {
       this.enableL2();
     } else if (a === 'l2_disable') {

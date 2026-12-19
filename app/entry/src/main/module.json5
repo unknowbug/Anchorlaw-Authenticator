@@ -26,6 +26,9 @@
         ]
       }
     ],
+    "metadata": [
+      { "name": "client_id", "value": "6917624900572650648" }
+    ],
     "requestPermissions": [
       { "name": "ohos.permission.PRIVACY_WINDOW" },
       { "name": "ohos.permission.INTERNET" },
