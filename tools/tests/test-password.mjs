@@ -1,0 +1,15 @@
+import { checkPassphrase, normalizePassphrase, normalizeRecoveryCode } from './password.ts';
+let pass = 0, fail = 0;
+const eq = (n, g, w) => { if (JSON.stringify(g) === JSON.stringify(w)) pass++; else { fail++; console.error('FAIL', n, g, w); } };
+eq('ok strong', checkPassphrase('Tr0ub4dor&3xK9m').ok, true);
+eq('short', checkPassphrase('Abc12345').ok, false);
+eq('too long', checkPassphrase('a'.repeat(129)).ok, false);
+eq('same chars', checkPassphrase('aaaaaaaaaa').ok, false);
+eq('sequential digits', checkPassphrase('1234567890').ok, false);
+eq('sequential abc', checkPassphrase('abcdefghij').ok, false);
+eq('weak list', checkPassphrase('P@ssw0rd').ok, false);
+eq('nfkc normalizes fullwidth', normalizePassphrase('ＡＢＣ１２３'), 'ABC123');
+eq('recovery ok', normalizeRecoveryCode('3f2a 9c1b-77e0 45d8 b1c4-0a99 f3d2 6e71'), '3F2A9C1B77E045D8B1C40A99F3D26E71');
+eq('recovery bad', normalizeRecoveryCode('zzzz'), '');
+console.log(`Password tests: ${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);
