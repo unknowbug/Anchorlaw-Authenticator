@@ -12,6 +12,8 @@ import { hmacFn, randomBytes } from '../core/crypto-harmony';
 import { L2Service } from '../service/l2-service';
 import { MigrationItem, buildMigrationUris, parseMigrationUri, parseOtpAuthUri, OtpAuthParam } from '../core/migration';
 import { SystemSecurity, AntiPeepMonitor, SuperPrivacyMonitor } from '../service/system-security';
+import { StubCloudTransport } from '../service/cloud-transport';
+import { BackupController } from '../service/backup-controller';
 
 interface CodeView {
   id: string;
@@ -57,6 +59,8 @@ struct Index {
   @State query: string = '';
   @State sortMode: boolean = false;
   @State sortDraft: TotpItem[] = [];
+  @State cloudMeta: string = '未查询';
+  @State cloudBusy: boolean = false;
   @StorageLink('aa.lockSignal') @Watch('onLockSignal') lockSignal: number = 0;
   private store: VaultStore | null = null;
   private keys: KeyManager | null = null;
@@ -65,6 +69,7 @@ struct Index {
   private deviceId: string = '';
   private antiPeep: AntiPeepMonitor = new AntiPeepMonitor();
   private superPriv: SuperPrivacyMonitor = new SuperPrivacyMonitor();
+  private backup: BackupController | null = null;
   private timer: number = -1;
 
   aboutToAppear(): void {
@@ -91,6 +96,9 @@ struct Index {
       this.l2 = new L2Service(getContext(this) as common.UIAbilityContext, this.keys, this.vaultId);
       const st = await this.l2.loadState();
       this.l2Enabled = st !== null;
+      this.backup = new BackupController(
+        getContext(this) as common.UIAbilityContext, this.store, this.l2,
+        new StubCloudTransport(getContext(this) as common.UIAbilityContext), this.vaultId, this.deviceId);
     }
     this.startTimer();
     await this.refreshCodes();
@@ -716,6 +724,8 @@ struct Index {
           .onClick(() => { this.l2Error = ''; this.l2Recovery = ''; this.page = 'l2'; })
         Button('转移账户（二维码）').width('100%').height(48).margin({ top: 4 })
           .onClick(() => { this.buildTransfer(); })
+        Button('云备份（开发模拟）').width('100%').height(48).margin({ top: 4 })
+          .onClick(() => { this.page = 'backup'; this.refreshBackupMeta(); })
         Button('清空本机数据').width('100%').height(48).margin({ top: 4 }).backgroundColor('#FFFFFF').fontColor('#E84026')
           .onClick(() => {
             AlertDialog.show({
@@ -802,6 +812,111 @@ struct Index {
     await this.boot();
     this.page = 'vault';
     promptAction.showToast({ message: '已清空本机数据' });
+  }
+
+  private devOpenid(): string {
+    return 'dev-' + this.vaultId;
+  }
+
+  private async refreshBackupMeta(): Promise<void> {
+    if (this.backup === null) return;
+    const m = await this.backup.getMeta(this.devOpenid());
+    if (m === null) {
+      this.cloudMeta = '云端无备份';
+    } else {
+      this.cloudMeta = '云端备份：' + m.tier + ' · ' + m.itemCount.toString() + ' 个条目 · v' + m.version.toString();
+    }
+  }
+
+  private async doUpload(overwrite: boolean): Promise<void> {
+    if (this.backup === null || this.cloudBusy) return;
+    this.cloudBusy = true;
+    try {
+      const tier = await this.backup.upload(this.devOpenid(), overwrite);
+      promptAction.showToast({ message: '已上传备份（' + tier + '）' });
+    } catch (e) {
+      const m = (e as Error).message;
+      promptAction.showToast({ message: m === 'L2_LOCKED' ? '请先在 L2 页面输入口令解锁' : ('上传失败：' + m) });
+    }
+    this.cloudBusy = false;
+    await this.refreshBackupMeta();
+  }
+
+  private async doRestore(): Promise<void> {
+    if (this.backup === null || this.cloudBusy) return;
+    this.cloudBusy = true;
+    try {
+      const n = await this.backup.restore(this.devOpenid());
+      this.items = await this.store!.loadItems();
+      await this.refreshCodes();
+      promptAction.showToast({ message: '已恢复 ' + n.toString() + ' 个条目' });
+    } catch (e) {
+      const m = (e as Error).message;
+      promptAction.showToast({ message: m === 'L2_LOCKED' ? '请先在 L2 页面输入口令解锁' : ('恢复失败：' + m) });
+    }
+    this.cloudBusy = false;
+  }
+
+  private async doDeleteCloud(): Promise<void> {
+    if (this.backup === null) return;
+    try {
+      await this.backup.deleteCloud(this.devOpenid());
+      promptAction.showToast({ message: '已删除云端备份' });
+    } catch (e) {
+      promptAction.showToast({ message: '删除失败' });
+    }
+    await this.refreshBackupMeta();
+  }
+
+  @Builder
+  backupView() {
+    Column() {
+      Row() {
+        Button('‹ 返回').backgroundColor(Color.Transparent).fontColor('#182431')
+          .onClick(() => { this.page = 'settings'; })
+        Text('备份与恢复').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 })
+      }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
+
+      Column() {
+        Text('本机条目：' + this.items.length.toString() + ' 个').fontSize(14).fontColor('#182431')
+        Text(this.cloudMeta).fontSize(14).fontColor('#182431').margin({ top: 8 })
+        Text('加密：' + (this.l2Enabled ? 'L2（需口令）' : 'L1（无需口令）')).fontSize(14).fontColor('#182431').margin({ top: 8 })
+        Text('开发模拟云：使用本地存储模拟后端；生产替换为华为账号云端备份。').fontSize(12).fontColor('#8A9099').margin({ top: 12 })
+
+        Button(this.cloudBusy ? '处理中…' : '上传备份').width('100%').height(44).margin({ top: 20 })
+          .enabled(!this.cloudBusy)
+          .onClick(() => {
+            if (this.cloudMeta === '云端无备份') {
+              this.doUpload(false);
+            } else {
+              AlertDialog.show({
+                title: '服务器上已存在备份',
+                message: '覆盖后旧备份将被替换，且无法找回。是否覆盖？',
+                primaryButton: { value: '取消', action: () => {} },
+                secondaryButton: { value: '覆盖上传', fontColor: '#E84026', action: () => { this.doUpload(true); } },
+              });
+            }
+          })
+        Button('从云端恢复（覆盖本机）').width('100%').height(44).margin({ top: 10 })
+          .onClick(() => {
+            AlertDialog.show({
+              title: '用云端备份覆盖本机？',
+              message: '本机现有条目将被删除并替换为云端的条目。此操作无法撤销。',
+              primaryButton: { value: '取消', action: () => {} },
+              secondaryButton: { value: '覆盖本机', fontColor: '#E84026', action: () => { this.doRestore(); } },
+            });
+          })
+        Button('删除云端备份').width('100%').height(44).margin({ top: 10 }).backgroundColor('#FFFFFF').fontColor('#E84026')
+          .onClick(() => {
+            AlertDialog.show({
+              title: '删除云端备份？',
+              message: '将删除华为账号云端的备份。本机条目不受影响。删除后云端备份无法恢复。',
+              primaryButton: { value: '取消', action: () => {} },
+              secondaryButton: { value: '删除', fontColor: '#E84026', action: () => { this.doDeleteCloud(); } },
+            });
+          })
+      }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
+    }.width('100%').height('100%').backgroundColor('#F1F3F5')
   }
 
   @Builder
@@ -899,6 +1014,8 @@ struct Index {
           this.l2View()
         } else if (this.page === 'transfer') {
           this.transferView()
+        } else if (this.page === 'backup') {
+          this.backupView()
         } else {
           this.settingsView()
         }
