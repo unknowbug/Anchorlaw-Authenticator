@@ -81,15 +81,11 @@ export class L2Service {
   }
 
   async loadState(): Promise<L2State | null> {
-    try {
-      const p = await this.getPrefs();
-      const box = await p.get(KEY_STATE, '') as string;
-      if (box.length === 0) return null;
-      const json = await this.keys.open(box, this.stateAad());
-      return JSON.parse(json) as L2State;
-    } catch (e) {
-      return null;
-    }
+    const p = await this.getPrefs();
+    const box = await p.get(KEY_STATE, '') as string;
+    if (box.length === 0) return null;
+    const json = await this.keys.open(box, this.stateAad());
+    return JSON.parse(json) as L2State;
   }
 
   private async saveState(st: L2State): Promise<void> {

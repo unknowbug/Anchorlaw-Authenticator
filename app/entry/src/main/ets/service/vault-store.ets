@@ -31,16 +31,13 @@ export class VaultStore {
   }
 
   async loadItems(): Promise<TotpItem[]> {
-    try {
-      const p = await this.getPrefs();
-      const box = await p.get(KEY_ITEMS_BOX, '') as string;
-      if (box.length === 0) return [];
-      const json = await this.keys.open(box, AAD_ITEMS);
-      const arr = JSON.parse(json) as TotpItem[];
-      return Array.isArray(arr) ? arr : [];
-    } catch (e) {
-      return [];
-    }
+    const p = await this.getPrefs();
+    const box = await p.get(KEY_ITEMS_BOX, '') as string;
+    if (box.length === 0) return [];
+    const json = await this.keys.open(box, AAD_ITEMS);
+    const arr = JSON.parse(json) as TotpItem[];
+    if (!Array.isArray(arr)) throw new Error('VAULT_DATA_INVALID');
+    return arr;
   }
 
   async saveItems(items: TotpItem[]): Promise<void> {
@@ -51,22 +48,18 @@ export class VaultStore {
   }
 
   async loadSettings(): Promise<AppSettings> {
-    try {
-      const p = await this.getPrefs();
-      const box = await p.get(KEY_SETTINGS, '') as string;
-      if (box.length === 0) return defaultSettings();
-      const s = JSON.parse(await this.keys.open(box, AAD_SETTINGS)) as AppSettings;
-      const d = defaultSettings();
-      return {
-        graceSeconds: typeof s.graceSeconds === 'number' ? s.graceSeconds : d.graceSeconds,
-        l2Enabled: s.l2Enabled === true,
-        lastAccountOpenid: typeof s.lastAccountOpenid === 'string' ? s.lastAccountOpenid : '',
-        lastBackupAt: typeof s.lastBackupAt === 'number' ? s.lastBackupAt : 0,
-        autoSort: s.autoSort !== false,
-      };
-    } catch (e) {
-      return defaultSettings();
-    }
+    const p = await this.getPrefs();
+    const box = await p.get(KEY_SETTINGS, '') as string;
+    if (box.length === 0) return defaultSettings();
+    const s = JSON.parse(await this.keys.open(box, AAD_SETTINGS)) as AppSettings;
+    const d = defaultSettings();
+    return {
+      graceSeconds: typeof s.graceSeconds === 'number' ? s.graceSeconds : d.graceSeconds,
+      l2Enabled: s.l2Enabled === true,
+      lastAccountOpenid: typeof s.lastAccountOpenid === 'string' ? s.lastAccountOpenid : '',
+      lastBackupAt: typeof s.lastBackupAt === 'number' ? s.lastBackupAt : 0,
+      autoSort: s.autoSort !== false,
+    };
   }
 
   async saveSettings(s: AppSettings): Promise<void> {

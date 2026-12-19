@@ -104,14 +104,25 @@ struct Index {
 
   private async loadVaultData(): Promise<void> {
     if (this.store === null) return;
-    this.items = await this.store.loadItems();
-    this.settings = await this.store.loadSettings();
+    try {
+      this.items = await this.store.loadItems();
+      this.settings = await this.store.loadSettings();
+    } catch (e) {
+      this.items = [];
+      this.settings = defaultSettings();
+      promptAction.showToast({ message: '本机数据读取失败，请稍后重试' });
+    }
     this.vaultId = await this.store.getOrCreateVaultId();
     this.deviceId = await this.store.getOrCreateDeviceId();
     if (this.keys !== null) {
       this.l2 = new L2Service(getContext(this) as common.UIAbilityContext, this.keys, this.vaultId);
-      const st = await this.l2.loadState();
-      this.l2Enabled = st !== null;
+      try {
+        const st = await this.l2.loadState();
+        this.l2Enabled = st !== null;
+      } catch (e) {
+        this.l2Enabled = false;
+        promptAction.showToast({ message: 'L2 状态读取失败' });
+      }
       this.backup = new BackupController(
         getContext(this) as common.UIAbilityContext, this.store, this.l2,
         new StubCloudTransport(getContext(this) as common.UIAbilityContext), this.vaultId, this.deviceId);
@@ -1198,6 +1209,7 @@ struct Index {
       }
       this.l2Recovery = grouped;
       this.l2NewPass = '';
+      promptAction.showToast({ message: '口令已修改；云端旧备份仍由旧口令保护，请手动上传覆盖' });
     } catch (e) {
       const m = (e as Error).message;
       this.l2Error = m === 'L2_LOCKED' ? '请先解锁当前口令' : m;
