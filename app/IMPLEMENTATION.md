@@ -113,3 +113,9 @@
 - 新增 `service/cloud-http.ets`：`HttpCloudTransport implements CloudTransport`，按 `backup-protocol-v0.2 §5` 调 `/v1/backup/meta|backup`（GET/PUT/DELETE），带 `Authorization: Bearer`、`If-None-Match: *` / `If-Match: <version>`、`Idempotency-Key`；错误响应 `{code}` 透传为 Error('代码')。
 - 选择逻辑：`aa_config` 偏好里 `api_base` 非空 → HTTP 适配层（`session_token` 同时从 `aa_config` 读）；为空 → `StubCloudTransport`。
 - 尚未实现：Account Kit 授权码换会话（`/v1/session/exchange|refresh|logout`）、`/v1/attest/challenge` + HUKS 密钥证明请求头、真实服务的响应结构联调（无后端可测）。
+
+## Round 37：HTTP 会话方法
+
+- `HttpCloudTransport` 增加 `exchange(authCode, state, codeVerifier)`（POST `/v1/session/exchange`，保存 openid/session_token/refresh_token 到 `aa_config`）、`refresh()`（POST `/v1/session/refresh`）、`logout()`（POST `/v1/session/logout` 后清本地会话；local_dek 与条目保留）。
+- 请求头：`session_token` 非空时带 `Authorization: Bearer`（exchange 不需要）。
+- 仍未实现：Account Kit 登录组件调用（拿 authCode/state/codeVerifier 的真实入口）、`/v1/attest/challenge` 与 HUKS 密钥证明请求头。

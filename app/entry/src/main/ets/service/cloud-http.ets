@@ -13,6 +13,13 @@ interface ApiErrorBody {
   retryable?: boolean;
 }
 
+interface SessionResp {
+  openid: string;
+  session_token: string;
+  refresh_token: string;
+  expires_in: number;
+}
+
 interface MetaResp {
   exists: boolean;
   version: number;
@@ -27,15 +34,66 @@ export class HttpCloudTransport implements CloudTransport {
   private base: string;
   private token: string = '';
   private version: number = 0;
-  private httpReq: http.HttpRequest | null = null;
+  private ctx: common.Context | null = null;
+  private openid: string = '';
 
   constructor(base: string) {
     this.base = base.endsWith('/') ? base.substring(0, base.length - 1) : base;
   }
 
   async loadSession(ctx: common.Context): Promise<void> {
+    this.ctx = ctx;
     const p = await preferences.getPreferences(ctx, 'aa_config');
     this.token = await p.get('session_token', '') as string;
+    this.openid = await p.get('openid', '') as string;
+  }
+
+  private async saveSession(r: SessionResp): Promise<void> {
+    if (this.ctx === null) return;
+    const p = await preferences.getPreferences(this.ctx, 'aa_config');
+    await p.put('openid', r.openid);
+    await p.put('session_token', r.session_token);
+    await p.put('refresh_token', r.refresh_token);
+    await p.flush();
+    this.token = r.session_token;
+    this.openid = r.openid;
+  }
+
+  /** Account Kit 授权码 → 会话（POST /v1/session/exchange） */
+  async exchange(authCode: string, state: string, codeVerifier: string): Promise<string> {
+    const body = JSON.stringify({ authCode: authCode, state: state, code_verifier: codeVerifier });
+    const text = await this.call(http.RequestMethod.POST, '/v1/session/exchange', body, {});
+    const r = JSON.parse(text) as SessionResp;
+    await this.saveSession(r);
+    return r.openid;
+  }
+
+  /** 会话刷新（POST /v1/session/refresh） */
+  async refresh(): Promise<boolean> {
+    if (this.ctx === null) return false;
+    const p = await preferences.getPreferences(this.ctx, 'aa_config');
+    const rt = await p.get('refresh_token', '') as string;
+    if (rt.length === 0) return false;
+    const text = await this.call(http.RequestMethod.POST, '/v1/session/refresh', JSON.stringify({ refresh_token: rt }), {});
+    const r = JSON.parse(text) as SessionResp;
+    await this.saveSession(r);
+    return true;
+  }
+
+  /** 退出登录（POST /v1/session/logout），清除本地会话；local_dek 与条目保留 */
+  async logout(): Promise<void> {
+    try {
+      await this.call(http.RequestMethod.POST, '/v1/session/logout', '{}', {});
+    } catch (e) {
+      // 即使服务端失败也清本地会话
+    }
+    if (this.ctx !== null) {
+      const p = await preferences.getPreferences(this.ctx, 'aa_config');
+      await p.put('session_token', '');
+      await p.put('refresh_token', '');
+      await p.flush();
+    }
+    this.token = '';
   }
 
   setVersion(v: number): void {
@@ -48,8 +106,8 @@ export class HttpCloudTransport implements CloudTransport {
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
-        'Authorization': 'Bearer ' + this.token,
       };
+      if (this.token.length > 0) headers['Authorization'] = 'Bearer ' + this.token;
       if (extra['If-Match'] !== undefined) headers['If-Match'] = extra['If-Match'];
       if (extra['If-None-Match'] !== undefined) headers['If-None-Match'] = extra['If-None-Match'];
       if (extra['Idempotency-Key'] !== undefined) headers['Idempotency-Key'] = extra['Idempotency-Key'];
