@@ -1,4 +1,4 @@
-# UI 设计稿 v0.3（FigCraft）
+# UI 设计稿 v0.4（FigCraft）
 
 锚点：主界面沿用微软验证器（Microsoft Authenticator）的卡片列表骨架，配色/圆角/字重按本项目 token（鸿蒙蓝 #0A59F7）调整。
 
@@ -6,11 +6,11 @@
 
 | 路径 | 说明 |
 |---|---|
-| `figcraft/AA-Authenticator-v0.3.figcraft` | 设计源文件（14 个画板，可用 FigCraft 桌面端打开继续编辑） |
+| `figcraft/AA-Authenticator-v0.4.figcraft` | 设计源文件（15 个画板，可用 FigCraft 桌面端打开继续编辑） |
 | `scripts/screens.json` | FigCraft 命令脚本（由 `build_ui.py` 生成） |
 | `build_ui.py` | 生成器：改布局/文案后重跑即可 |
 | `exports/*.png` | 每个画板一张 360×800 渲染图 |
-| `exports/00_Overview.png` | 全部 14 个画板横排总览（4980×800） |
+| `exports/00_Overview.png` | 全部 15 个画板横排总览（4980×800） |
 
 ## 画板
 
@@ -30,6 +30,7 @@
 | 12_Vault_Dark | 主界面深色（默认隐藏码） |
 | 13_Vault_Dark_ShowCodes | 主界面深色（显示码模式） |
 | 14_PassphraseSheet | 口令输入半模态（叠加在详情上） |
+| 15_TierConfirm | 开启高敏（二级加密）时的不可逆提醒窗：口令遗失无法解密，口令+恢复码同时遗失则永久无法恢复 |
 
 ## 列表两种状态
 
@@ -42,9 +43,9 @@
 ```bash
 python3 design/build_ui.py
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  run design/scripts/screens.json --out design/figcraft/AA-Authenticator-v0.3.figcraft
+  run design/scripts/screens.json --out design/figcraft/AA-Authenticator-v0.4.figcraft
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/AA-Authenticator-v0.3.figcraft
+  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/AA-Authenticator-v0.4.figcraft
 ```
 
 ## 设计 token（本稿采用）

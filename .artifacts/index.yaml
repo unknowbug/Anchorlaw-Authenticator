@@ -32,3 +32,9 @@ entries:
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.3：详情页移除算法/位数/周期三行，仅保留高敏开关'
+  - id: 'ui-design:mockups-v0.4'
+    path: '../../design/README.md'
+    kind: mockup
+    status: draft
+    target_module: unassigned
+    note: 'UI 稿 v0.4：新增开启高敏（二级加密）不可逆提醒窗（15_TierConfirm）'

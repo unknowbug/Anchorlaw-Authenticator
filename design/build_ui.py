@@ -381,7 +381,7 @@ def screen_empty(p):
     return ch
 
 
-def screen_detail(p):
+def screen_detail(p, tier_on=False):
     ch = status_bar(p)
     ch += icon_back(16, 50, p["t1"])
     ch.append(T(48, 50, "GitHub", 20, p["t1"], weight=FONT_SEMI))
@@ -398,10 +398,29 @@ def screen_detail(p):
     cy = 440
     ch.append(R(16, cy, W - 32, 64, p["surface"], r=18))
     ch.append(T(32, cy + 22, "高敏（二级加密）", 14, p["t2"]))
-    ch += switch(p, W - 32 - 46, cy + 19, on=False)
+    ch += switch(p, W - 32 - 46, cy + 19, on=tier_on)
     # danger button
     ch.append(R(16, cy + 80, W - 32, 48, p["surface"], r=18))
     ch.append(T(0, cy + 92, "删除条目", 15, p["danger"], w=W, align="center"))
+    return ch
+
+
+def screen_tier_dialog(p):
+    """详情页开启「高敏（二级加密）」时的不可逆提醒窗。"""
+    ch = screen_detail(p, tier_on=True)
+    ch.append(R(0, 0, W, H, "#0000008C"))
+    dx, dy, dw, dh = 28, 246, 304, 244
+    ch.append(R(dx, dy, dw, dh, p["surface"], r=20))
+    ch.append(T(dx + 24, dy + 24, "开启高敏（二级加密）？", 17, p["t1"], weight=FONT_SEMI))
+    ch.append(T(dx + 24, dy + 62,
+                "开启后，该条目的密钥会用隐私口令再加密一层。\n"
+                "隐私口令一旦遗失将无法解密；\n"
+                "若同时遗失恢复码，数据将永久无法恢复。",
+                13, p["t2"], w=dw - 48, lh=21))
+    ch.append(R(dx + 24, dy + 160, dw - 48, 0.5, p["divider"]))
+    ch.append(R(dx + dw / 2, dy + 174, 0.5, 42, p["divider"]))
+    ch.append(T(dx, dy + 186, "取消", 16, p["t2"], w=dw / 2, align="center"))
+    ch.append(T(dx + dw / 2, dy + 186, "开启", 16, p["brand"], weight=FONT_SEMI, w=dw / 2, align="center"))
     return ch
 
 
@@ -611,6 +630,7 @@ SCREENS = [
     ("12_Vault_Dark", lambda p: screen_vault(p, show=False), DARK),
     ("13_Vault_Dark_ShowCodes", lambda p: screen_vault(p, show=True), DARK),
     ("14_PassphraseSheet", lambda p: screen_sheet(p), LIGHT),
+    ("15_TierConfirm", lambda p: screen_tier_dialog(p), LIGHT),
 ]
 
 
