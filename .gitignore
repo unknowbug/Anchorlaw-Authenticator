@@ -11,3 +11,12 @@ __pycache__/
 .idea/
 .vscode/
 *.swp
+
+# HarmonyOS build outputs / caches
+app/build/
+app/entry/build/
+app/.hvigor/
+app/oh_modules/
+app/entry/oh_modules/
+app/.preview/
+app/local.properties

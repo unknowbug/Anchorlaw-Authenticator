@@ -1,0 +1,7 @@
+{
+  "string": [
+    { "name": "module_desc", "value": "AA验证器主模块" },
+    { "name": "EntryAbility_desc", "value": "AA验证器" },
+    { "name": "EntryAbility_label", "value": "AA验证器" }
+  ]
+}
