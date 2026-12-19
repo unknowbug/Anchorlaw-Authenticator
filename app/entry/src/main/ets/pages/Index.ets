@@ -62,6 +62,9 @@ struct Index {
   @State cloudMeta: string = '未查询';
   @State cloudBusy: boolean = false;
   @StorageLink('aa.lockSignal') @Watch('onLockSignal') lockSignal: number = 0;
+  @StorageLink('aa.fgSignal') @Watch('onFgSignal') fgSignal: number = 0;
+  @State l2NewPass: string = '';
+  @State l2RecoveryInput: string = '';
   private store: VaultStore | null = null;
   private keys: KeyManager | null = null;
   private l2: L2Service | null = null;
@@ -70,6 +73,7 @@ struct Index {
   private antiPeep: AntiPeepMonitor = new AntiPeepMonitor();
   private superPriv: SuperPrivacyMonitor = new SuperPrivacyMonitor();
   private backup: BackupController | null = null;
+  private graceTimer: number = -1;
   private timer: number = -1;
 
   aboutToAppear(): void {
@@ -470,8 +474,22 @@ struct Index {
   }
 
   onLockSignal(): void {
-    if (!this.locked) {
-      this.lockNow();
+    if (this.locked) return;
+    if (this.settings.graceSeconds > 0) {
+      if (this.graceTimer >= 0) clearTimeout(this.graceTimer);
+      this.graceTimer = setTimeout(() => {
+        this.graceTimer = -1;
+        this.lockNow();
+      }, this.settings.graceSeconds * 1000);
+      return;
+    }
+    this.lockNow();
+  }
+
+  onFgSignal(): void {
+    if (!this.locked && this.graceTimer >= 0) {
+      clearTimeout(this.graceTimer);
+      this.graceTimer = -1;
     }
   }
 
@@ -711,6 +729,7 @@ struct Index {
           Blank()
           Text(this.settings.graceSeconds === 0 ? '关闭' : this.settings.graceSeconds.toString() + ' 秒').fontSize(13).fontColor('#5E6670')
         }.width('100%').height(56).padding({ left: 16, right: 16 }).backgroundColor('#FFFFFF')
+        .onClick(() => { this.cycleGrace(); })
         Divider()
         Row() {
           Text('L2 备份加密').fontSize(15).fontColor('#182431')
@@ -919,6 +938,55 @@ struct Index {
     }.width('100%').height('100%').backgroundColor('#F1F3F5')
   }
 
+  private async cycleGrace(): Promise<void> {
+    const seq = [0, 15, 30, 60];
+    const idx = seq.indexOf(this.settings.graceSeconds);
+    const next = seq[(idx + 1) % seq.length];
+    this.settings.graceSeconds = next;
+    if (this.store !== null) await this.store.saveSettings(this.settings);
+  }
+
+  private async changeL2Pass(): Promise<void> {
+    if (this.l2 === null) return;
+    this.l2Error = '';
+    try {
+      const code = await this.l2.changePassphrase(this.l2NewPass);
+      let grouped = '';
+      for (let i = 0; i < code.length; i += 4) {
+        if (i > 0) grouped += ' ';
+        grouped += code.substring(i, i + 4);
+      }
+      this.l2Recovery = grouped;
+      this.l2NewPass = '';
+    } catch (e) {
+      const m = (e as Error).message;
+      this.l2Error = m === 'L2_LOCKED' ? '请先解锁当前口令' : m;
+    }
+  }
+
+  private async disableL2(): Promise<void> {
+    if (this.l2 === null) return;
+    if (!this.l2.isUnlocked()) {
+      this.l2Error = '请先输入当前口令解锁';
+      return;
+    }
+    await this.l2.disable();
+    this.l2Enabled = false;
+    this.l2Unlocked = false;
+    this.settings.l2Enabled = false;
+    if (this.store !== null) await this.store.saveSettings(this.settings);
+    promptAction.showToast({ message: '已关闭 L2（之后上传为 L1）' });
+  }
+
+  private async unlockL2ByRecovery(): Promise<void> {
+    if (this.l2 === null) return;
+    this.l2Error = '';
+    const ok = await this.l2.unlockWithRecovery(this.l2RecoveryInput);
+    if (!ok) this.l2Error = '恢复码错误';
+    this.l2Unlocked = ok;
+    this.l2RecoveryInput = '';
+  }
+
   @Builder
   l2View() {
     Column() {
@@ -961,6 +1029,23 @@ struct Index {
           }
           Button(this.l2Unlocked ? '已解锁（会话中）' : (this.l2Busy ? '处理中…' : '解锁')).width('100%').margin({ top: 16 })
             .enabled(!this.l2Busy).onClick(() => { this.unlockL2(); })
+          TextInput({ placeholder: '或输入 32 位恢复码解锁', text: this.l2RecoveryInput })
+            .onChange((v: string) => { this.l2RecoveryInput = v; }).margin({ top: 12 })
+          Button('使用恢复码解锁').width('100%').margin({ top: 8 }).onClick(() => { this.unlockL2ByRecovery(); })
+          if (this.l2Unlocked) {
+            TextInput({ placeholder: '新口令（至少 10 位）', text: this.l2NewPass })
+              .type(InputType.Password).onChange((v: string) => { this.l2NewPass = v; }).margin({ top: 20 })
+            Button('修改口令').width('100%').margin({ top: 8 }).onClick(() => { this.changeL2Pass(); })
+          }
+          Button('关闭 L2').width('100%').margin({ top: 20 }).backgroundColor('#FFFFFF').fontColor('#E84026')
+            .onClick(() => {
+              AlertDialog.show({
+                title: '关闭隐私口令（L2）？',
+                message: '关闭前需输入当前口令。关闭后之后上传走 L1；云端现有 L2 备份在下次覆盖前仍需口令；恢复码作废。',
+                primaryButton: { value: '取消', action: () => {} },
+                secondaryButton: { value: '继续', fontColor: '#E84026', action: () => { this.disableL2(); } },
+              })
+            })
         }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
       }
     }.width('100%').height('100%').backgroundColor('#F1F3F5')

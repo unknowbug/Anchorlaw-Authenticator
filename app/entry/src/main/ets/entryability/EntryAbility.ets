@@ -7,6 +7,10 @@ export default class EntryAbility extends UIAbility {
     hilog.info(0x0000, 'AAValid', 'EntryAbility onCreate');
   }
 
+  onForeground(): void {
+    AppStorage.setOrCreate('aa.fgSignal', Date.now());
+  }
+
   onBackground(): void {
     AppStorage.setOrCreate('aa.lockSignal', Date.now());
   }
