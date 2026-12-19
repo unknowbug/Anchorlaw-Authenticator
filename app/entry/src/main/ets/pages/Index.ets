@@ -2,6 +2,7 @@ import { common } from '@kit.AbilityKit';
 import { userAuth } from '@kit.UserAuthenticationKit';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { promptAction } from '@kit.ArkUI';
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import { scanBarcode, scanCore, detectBarcode } from '@kit.ScanKit';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { util } from '@kit.ArkTS';
@@ -68,6 +69,7 @@ struct Index {
   @State l2RecoveryInput: string = '';
   @State cloudL2Pending: boolean = false;
   @State antiPeepEnabled: boolean = false;
+  @State plusMenuOpen: boolean = false;
   @State fAlgorithm: OtpAlgorithm = 'SHA1';
   @State fDigits: number = 6;
   @State fPeriod: string = '30';
@@ -223,6 +225,7 @@ struct Index {
     if (this.store !== null) await this.store.saveItems(next);
     this.sortMode = false;
     this.sortDraft = [];
+    this.plusMenuOpen = false;
   }
 
   private sortedItems(): TotpItem[] {
@@ -251,6 +254,7 @@ struct Index {
       userAuth.getAvailableStatus(t, l);
       return true;
     } catch (e) {
+      hilog.warn(0x0000, 'AAAuth', 'unavailable type=%{public}d level=%{public}d err=%{public}s', t, l, (e as Error).message);
       return false;
     }
   }
@@ -309,6 +313,7 @@ struct Index {
       if (!anyOk) {
         this.gateBusy = false;
         this.gateError = '当前设备没有可用的认证方式';
+        hilog.warn(0x0000, 'AAAuth', 'no auth available, types=%{public}d', types.length);
         return;
       }
       const challenge = await randomBytes(32);
@@ -671,6 +676,7 @@ struct Index {
     this.l2RecoveryInput = '';
     this.sortMode = false;
     this.sortDraft = [];
+    this.plusMenuOpen = false;
     this.searchOpen = false;
     this.query = '';
     this.antiPeepHidden = false;
@@ -693,44 +699,130 @@ struct Index {
   @Builder
   gateView() {
     Column() {
-      Text('🔒').fontSize(64).margin({ bottom: 24 })
-      Text('AA验证器').fontSize(26).fontWeight(FontWeight.Bold).fontColor('#182431')
-      Text('需要验证身份后才能查看验证码').fontSize(15).fontColor('#5E6670').margin({ top: 12 })
+      Stack() {
+        Circle().width(96).height(96).fill('#E7F0FF')
+        Image($r('app.media.ic_lock_gate')).width(56).height(56)
+      }
+      Text('AA验证器').fontSize(26).fontWeight(FontWeight.Bold).fontColor('#182431').margin({ top: 38 })
+      Text('需要验证身份后才能查看验证码').fontSize(15).fontColor('#5E6670').margin({ top: 8 })
       Button(this.gateBusy ? '验证中…' : '验证身份')
-        .width(280).height(48).margin({ top: 48 })
+        .width(280).height(48).margin({ top: 56 }).fontSize(17).fontWeight(FontWeight.Medium)
+        .borderRadius(24)
         .enabled(!this.gateBusy)
         .onClick(() => { this.startAuth(); })
       if (this.gateError.length > 0) {
         Text(this.gateError).fontSize(13).fontColor('#E84026').margin({ top: 16 })
       }
-      Button('重新检测认证方式').backgroundColor(Color.Transparent).fontColor('#0A59F7')
-        .margin({ top: 8 }).onClick(() => { this.startAuth(); })
+      Text('重新检测认证方式').fontSize(14).fontColor('#0A59F7').margin({ top: 26 })
+        .onClick(() => { this.startAuth(); })
     }
     .width('100%').height('100%').justifyContent(FlexAlign.Center).backgroundColor('#F1F3F5')
+  }
+
+  private avatarLetter(name: string): string {
+    const s = name.trim();
+    if (s.length === 0) return '?';
+    return s.substring(0, 1).toUpperCase();
+  }
+
+  private avatarColor(name: string): string {
+    const palette: string[] = ['#24292F', '#ED6F21', '#1A73E8', '#1B2838', '#333333', '#0A59F7', '#64BB5C', '#7A4DFF'];
+    let h = 0;
+    for (let i = 0; i < name.length; i++) {
+      h = (h * 31 + name.charCodeAt(i)) & 0x7fffffff;
+    }
+    if (h === 0) h = name.length;
+    return palette[h % palette.length];
   }
 
   @Builder
   itemCard(it: TotpItem) {
     Column() {
       Row() {
+        Stack() {
+          Circle().width(44).height(44).fill(this.avatarColor(it.issuer.length > 0 ? it.issuer : it.account))
+          Text(this.avatarLetter(it.issuer.length > 0 ? it.issuer : it.account))
+            .fontSize(19).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
+        }.width(44).height(44)
         Column() {
           Text(it.issuer.length > 0 ? it.issuer : '(未命名)').fontSize(17).fontWeight(FontWeight.Medium).fontColor('#182431')
-          Text(it.account).fontSize(13).fontColor('#5E6670').margin({ top: 4 })
-        }.alignItems(HorizontalAlign.Start).layoutWeight(1)
-        Text('›').fontSize(22).fontColor('#8A9099')
-      }.width('100%').alignItems(VerticalAlign.Center)
+          Text(it.account).fontSize(13).fontColor('#5E6670').margin({ top: 2 })
+        }.alignItems(HorizontalAlign.Start).layoutWeight(1).margin({ left: 12 })
+        if (!this.showCodes) {
+          Image($r('app.media.ic_chevron')).width(18).height(18)
+        }
+      }.width('100%').height(44).alignItems(VerticalAlign.Center)
+
       if (this.showCodes) {
         Row() {
           Text(this.groupCode(this.codeFor(it.id), it.digits)).fontSize(28).fontWeight(FontWeight.Medium)
-            .fontColor(this.remainingFor(it.id) <= 5 && this.remainingFor(it.id) > 0 ? '#ED6F21' : '#182431')
-            .onClick(() => { this.copyCode(it); })
+            .fontFamily('monospace')
+            .fontColor(this.remainingFor(it.id) <= 5 ? '#ED6F21' : '#182431')
           Blank()
-          Text(this.remainingFor(it.id).toString()).fontSize(13).fontColor('#0A59F7')
-        }.width('100%').margin({ top: 10 }).alignItems(VerticalAlign.Center)
+          Progress({ value: this.remainingFor(it.id), total: it.period, type: ProgressType.Ring })
+            .width(26).height(26).color(this.remainingFor(it.id) <= 5 ? '#ED6F21' : '#0A59F7')
+            .backgroundColor('#DCE7FB').style({ strokeWidth: 2.5 })
+        }.width('100%').padding({ left: 56, right: 8 }).margin({ top: 8 }).alignItems(VerticalAlign.Center)
       }
     }
-    .width('100%').padding(16).backgroundColor('#FFFFFF').borderRadius(18).margin({ bottom: 10 })
+    .width('100%').height(this.showCodes ? 116 : 76).padding({ left: 16, right: 16, top: 16 })
+    .backgroundColor('#FFFFFF').borderRadius(18).margin({ bottom: 10 })
     .onClick(() => { this.selectedId = it.id; this.page = 'detail'; })
+  }
+
+  @Builder
+  tabBar(active: number) {
+    Row() {
+      Column() {
+        Image(active === 0 ? $r('app.media.ic_key_brand') : $r('app.media.ic_key_gray')).width(24).height(24)
+        Text('验证码').fontSize(11).fontColor(active === 0 ? '#0A59F7' : '#8A9099').margin({ top: 2 })
+      }.layoutWeight(1).height('100%').justifyContent(FlexAlign.Center)
+      .onClick(() => { this.page = 'vault'; })
+      Column() {
+        Image(active === 1 ? $r('app.media.ic_gear_brand') : $r('app.media.ic_gear_gray')).width(24).height(24)
+        Text('设置').fontSize(11).fontColor(active === 1 ? '#0A59F7' : '#8A9099').margin({ top: 2 })
+      }.layoutWeight(1).height('100%').justifyContent(FlexAlign.Center)
+      .onClick(() => { this.page = 'settings'; })
+    }.width('100%').height(72).backgroundColor('#FFFFFF').border({ width: { top: 0.5 }, color: '#E5E7EA' })
+  }
+
+  @Builder
+  plusMenuPanel() {
+    Column() {
+      Row() {
+        Image($r('app.media.ic_qr')).width(20).height(20)
+        Text('扫描二维码').fontSize(15).fontColor('#182431').margin({ left: 12 })
+      }.width('100%').height(46).alignItems(VerticalAlign.Center)
+      .onClick(() => {
+        this.plusMenuOpen = false;
+        if (this.superPrivacyOn) {
+          promptAction.showToast({ message: '超级隐私模式已开启：相机不可用' });
+        } else {
+          this.scanQr();
+        }
+      })
+      Row() {
+        Image($r('app.media.ic_pencil')).width(20).height(20)
+        Text('手动输入密钥').fontSize(15).fontColor('#182431').margin({ left: 12 })
+      }.width('100%').height(46).alignItems(VerticalAlign.Center)
+      .onClick(() => { this.plusMenuOpen = false; this.formError = ''; this.page = 'add'; })
+      Row() {
+        Image($r('app.media.ic_photo')).width(20).height(20)
+        Text('从相册选择').fontSize(15).fontColor('#182431').margin({ left: 12 })
+      }.width('100%').height(46).alignItems(VerticalAlign.Center)
+      .onClick(() => { this.plusMenuOpen = false; this.pickAlbumQr(); })
+      Divider().color('#E5E7EA').margin({ top: 2, bottom: 2 })
+      Row() {
+        Text('显示一次性密码').fontSize(15).fontColor('#182431')
+        Blank()
+        Toggle({ type: ToggleType.Switch, isOn: this.showCodes })
+          .onChange((v: boolean) => { this.showCodes = v; })
+      }.width('100%').height(46).alignItems(VerticalAlign.Center)
+    }
+    .width(220).padding({ left: 16, right: 16, top: 6, bottom: 6 })
+    .backgroundColor('#FFFFFF').borderRadius(18)
+    .margin({ top: 76, right: 16 })
+    .onClick(() => {})
   }
 
   @Builder
@@ -739,41 +831,41 @@ struct Index {
       Row() {
         Text('验证码').fontSize(28).fontWeight(FontWeight.Bold).fontColor('#182431')
         Blank()
-        Button('搜索').fontSize(12).height(32)
-          .onClick(() => { this.searchOpen = !this.searchOpen; if (!this.searchOpen) this.query = ''; })
-        Button('排序').fontSize(12).height(32).margin({ left: 4 })
+        Image($r('app.media.ic_sort')).width(22).height(22)
           .onClick(() => { this.enterSort(); })
-        Button('+').width(36).height(36).margin({ left: 4 })
-          .onClick(() => { this.page = 'add'; this.formError = ''; })
-      }.width('100%').padding({ left: 20, right: 16, top: 16, bottom: 8 }).alignItems(VerticalAlign.Center)
+        Image($r('app.media.ic_search')).width(22).height(22).margin({ left: 20 })
+          .onClick(() => { this.searchOpen = !this.searchOpen; if (!this.searchOpen) this.query = ''; })
+        Image($r('app.media.ic_plus')).width(22).height(22).margin({ left: 20 })
+          .onClick(() => { this.plusMenuOpen = !this.plusMenuOpen; })
+      }.width('100%').padding({ left: 20, right: 20, top: 16, bottom: 10 }).alignItems(VerticalAlign.Center)
 
       if (this.searchOpen) {
         TextInput({ placeholder: '搜索发行方或账号', text: this.query })
           .onChange((v: string) => { this.query = v; })
           .width('92%').height(40).margin({ bottom: 6 })
       }
-      Row() {
-        Button(this.showCodes ? '隐藏一次性密码' : '显示一次性密码')
-          .fontSize(12).height(32)
-          .onClick(() => { this.showCodes = !this.showCodes; })
-      }.width('100%').padding({ left: 20, right: 16, bottom: 6 })
 
       if (this.sortMode) {
         Row() {
-          Text('排序（长按拖动→上下移动）').fontSize(12).fontColor('#8A9099').layoutWeight(1)
+          Text('排序').fontSize(13).fontColor('#8A9099').layoutWeight(1)
           Button('完成').fontSize(13).height(32).onClick(() => { this.finishSort(); })
         }.width('100%').padding({ left: 20, right: 16, bottom: 6 })
         List() {
           ForEach(this.sortDraft, (it: TotpItem, index: number) => {
             ListItem() {
               Row() {
+                Stack() {
+                  Circle().width(44).height(44).fill(this.avatarColor(it.issuer.length > 0 ? it.issuer : it.account))
+                  Text(this.avatarLetter(it.issuer.length > 0 ? it.issuer : it.account))
+                    .fontSize(19).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
+                }.width(44).height(44)
                 Column() {
                   Text(it.issuer.length > 0 ? it.issuer : '(未命名)').fontSize(16).fontWeight(FontWeight.Medium).fontColor('#182431')
                   Text(it.account).fontSize(13).fontColor('#5E6670')
-                }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+                }.alignItems(HorizontalAlign.Start).layoutWeight(1).margin({ left: 12 })
                 Button('↑').width(36).height(36).onClick(() => { this.moveSort(index, -1); })
                 Button('↓').width(36).height(36).margin({ left: 4 }).onClick(() => { this.moveSort(index, 1); })
-              }.width('100%').padding(14).backgroundColor('#FFFFFF').borderRadius(16).margin({ bottom: 8 })
+              }.width('100%').padding(14).backgroundColor('#FFFFFF').borderRadius(18).margin({ bottom: 8 })
             }
           }, (it: TotpItem) => it.id)
         }.width('100%').layoutWeight(1).padding({ left: 16, right: 16, top: 4 }).backgroundColor('#F1F3F5')
@@ -795,15 +887,10 @@ struct Index {
             }
           }, (it: TotpItem) => it.id)
         }
-        .width('100%').layoutWeight(1).padding({ left: 16, right: 16, top: 8 }).backgroundColor('#F1F3F5')
+        .width('100%').layoutWeight(1).padding({ left: 16, right: 16, top: 4 }).backgroundColor('#F1F3F5')
       }
 
-      Row() {
-        Button('验证码').layoutWeight(1).backgroundColor(Color.Transparent).fontColor('#0A59F7')
-          .onClick(() => { this.page = 'vault'; })
-        Button('设置').layoutWeight(1).backgroundColor(Color.Transparent).fontColor('#8A9099')
-          .onClick(() => { this.page = 'settings'; })
-      }.width('100%').height(56).backgroundColor('#FFFFFF')
+      this.tabBar(0)
     }
     .width('100%').height('100%').backgroundColor('#F1F3F5')
   }
@@ -963,12 +1050,7 @@ struct Index {
       }.padding({ left: 16, right: 16 })
 
       Blank()
-      Row() {
-        Button('验证码').layoutWeight(1).backgroundColor(Color.Transparent).fontColor('#8A9099')
-          .onClick(() => { this.page = 'vault'; })
-        Button('设置').layoutWeight(1).backgroundColor(Color.Transparent).fontColor('#0A59F7')
-          .onClick(() => { this.page = 'settings'; })
-      }.width('100%').height(56).backgroundColor('#FFFFFF')
+      this.tabBar(1)
     }
     .width('100%').height('100%').backgroundColor('#F1F3F5')
   }
@@ -1462,6 +1544,14 @@ struct Index {
           this.settingsView()
         }
       }.width('100%').height('100%')
+
+      if (this.plusMenuOpen && !this.locked && this.page === 'vault') {
+        Column() {
+          this.plusMenuPanel()
+        }
+        .width('100%').height('100%').alignItems(HorizontalAlign.End)
+        .onClick(() => { this.plusMenuOpen = false; })
+      }
 
       if (!this.locked && this.antiPeepHidden) {
         Column() {
