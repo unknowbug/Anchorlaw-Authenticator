@@ -10,7 +10,7 @@ scope: 技术文档 —— 鸿蒙 TOTP 验证器（产品名见 §0.1）的 UI �
 platform: HarmonyOS 6.0.0 (API 20)+ / ArkTS / ArkUI Stage 模型
 ---
 
-# 鸿蒙 TOTP 验证器（Anchorlaw Authenticator · AA 验证器）· UI 设计规范 v0.1
+# 鸿蒙 TOTP 验证器（Anchorlaw-Authenticator · AA 验证器）· UI 设计规范 v0.1
 
 > 本文档是 UI 层的技术规范：信息架构、设计令牌、页面与组件规范、状态规则、文案、可测验收判据、待人类对齐项。
 > 所有数值（vp / fp / 毫秒 / HEX）均为实现口径；标注 `TBD-v` 的项以目标 SDK（API 20+）实测结果回填，不阻塞设计对齐。
@@ -20,7 +20,7 @@ platform: HarmonyOS 6.0.0 (API 20)+ / ArkTS / ArkUI Stage 模型
 
 | 项 | 值 |
 |---|---|
-| 英文名 | **Anchorlaw Authenticator**（取自工作区名 `Anchorlaw-Authenticator`） |
+| 英文名 | **Anchorlaw-Authenticator**（取自工作区名 `Anchorlaw-Authenticator`） |
 | 中文名（默认） | **AA 验证器** |
 | 中文名（备选） | 锚点验证器 |
 | 命名说明 | 产品名借用 Anchorlaw 字样，但与 Anchorlaw 代码验证协议不是同一事物；Anchorlaw 协议能力见 `AGENTS.md` 与 `spec/protocol-v1.0.md`。本文件中的「模块/能力」一律指 TOTP 验证器产品能力，不指协议能力。 |
@@ -523,7 +523,7 @@ UNLOCKED ──(退后台且宽限>0)──► GRACE（仍持锁，计时；到�
 | 键 | 文案 |
 |---|---|
 | app.name | AA 验证器 |
-| app.name.en | Anchorlaw Authenticator |
+| app.name.en | Anchorlaw-Authenticator |
 | gate.title | 需要验证身份后才能查看验证码 |
 | gate.cta | 验证身份 |
 | gate.recheck | 重新检测认证方式 |
@@ -678,7 +678,7 @@ UNLOCKED ──(退后台且宽限>0)──► GRACE（仍持锁，计时；到�
 | AD-06 | L2 解锁会话粒度 | 解锁一次有效至锁屏/退后台 | 5 分钟过期 | 高敏条目体验 |
 | AD-07 | 恢复码「复制」是否允许 | 允许，但 Toast 提示「请离线保存，剪贴板可能被其他应用读取」 | 禁用复制，仅手抄 | RecoveryCodePage |
 | AD-08 | 导出默认范围 | 按分级拆分为两个文件 | 全部放一个文件 | ExportImportPage |
-| AD-09 | 应用显示名 | 中文「AA 验证器」（备选：锚点验证器）；英文「Anchorlaw Authenticator」（按工作区名） | 锚点验证器 | 桌面图标/标题 |
+| AD-09 | 应用显示名 | 中文「AA 验证器」（备选：锚点验证器）；英文「Anchorlaw-Authenticator」（按工作区名） | 锚点验证器 | 桌面图标/标题 |
 | AD-10 | 搜索范围 | issuer + account | 同时匹配发行方域名别名 | VaultPage |
 | AD-11 | 语言 | 仅 zh-CN | zh-CN + en | 全部文案 |
 | AD-12 | 深色模式 | 跟随系统（提供浅/深两套 token） | 仅浅色 | 全部页面 |
