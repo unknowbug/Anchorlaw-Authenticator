@@ -69,3 +69,27 @@
 3. 存储仍为 Preferences 加密 JSON（非 RelationalStore 表）。
 4. 真机验证：`hdc list targets` 为空；Emulator 镜像未下载；无签名配置（unsigned HAP 不能安装）。
 5. 页面级隐私矩阵/防窥精细控制、部分低优先 UI 细节、弱口令黑名单扩充、设备端自动化测试未完成。
+
+## 真机验证记录（Mate 60 · HarmonyOS 7.0.0.130 · API 26 · 2026-12-19）
+
+签名：AGC 调试证书 `aa-debug` + 调试 Profile（设备 UDID 已登记），`hap-sign-tool sign-app` 逐次签名；`hdc install -r` 安装成功；WLAN hdc `tconn 192.168.3.26:45195` 连接。
+
+| 项 | 结果 |
+|---|---|
+| 门控权限 | 缺 `ohos.permission.ACCESS_BIOMETRIC` 时 `getAvailableStatus` 报 Permission denied → 已加到 module.json5；认证弹窗正常（人脸优先，回退指纹/密码） |
+| HUKS | `isKeyItemExist` 在无密钥时 reject 12000011（不是返回 false）→ 已 catch；`generateKeyItem ok` / `huks wrap ok len=48` / 二次启动 `isKeyItemExist=true` 并读回条目 |
+| TOTP | JBSWY3DPEHPK3PXP 显示码与 Node 独立计算一致（998256 / 708588 两次）；显示码开关、倒计时环（自绘 Clockwise 空白扩大） |
+| 锁定 | Home 回后台 → 回前台自动锁定并自动拉起认证（人脸在镜头前自动通过）；宽限期按时间戳计算 |
+| 隐私模式 | 解锁后系统 `snapshot_display` 为纯黑（隐私模式生效）；恢复码页临时关闭（截屏例外）并在确认后 await 恢复 |
+| 防窥/超级隐私 | 设备系统开关关闭时日志 `antiPeep=off superPrivacy=off`（能力探测正常） |
+| L2 | 启用（PBKDF2 600k、恢复码 B276 9E30 67B9 A170 A2DF 3E7F 46F6 2736）→ 重启后需重新输口令 → 正确口令解锁、错误口令计数退避（field 正确清空，第 5 次起 30s → 60s…上限 300s）→ 修改/关闭（关闭需再输当前口令） |
+| 云备份（stub） | L2 上传 v1；数据对照「用云端覆盖」→ 系统认证 → 恢复；关闭 L2 后覆盖上传 → `L1 · 1 个条目 · v2`；删除条目 → 从云端恢复 → 条目回来；清空本机 → 云端仍在（openid 改为独立偏好稳定值）→ 恢复成功 |
+| 迁移 | 转移账户前系统 PIN 弹窗 → 通过后显示 QRCode（1/1 个二维码 · 共 1 个条目）、禁止截屏 chip；`audit_log` 写入加密偏好 |
+| 剪贴板 | 点验证码复制 → `copied len=6` → 30s 定时 → `hadData=yes` → `cleared`（READ_PASTEBOARD 受限无法读回比对，best-effort 清空） |
+| UI 对齐 | 01/02/04/05/07/08/09/12/16/20/28/44 画板：Gate 圆底蓝色锁图标、Vault 头像卡/图标顶栏/＋菜单/图标 Tab、详情大环+大码+点击复制、条目设置、手动添加（分段控件/高级/提示/胶囊按钮）、设置分组卡、L2 三步、备份页分组卡、转移页 chips+白卡 QR+关闭胶囊；弹窗自绘左对齐 |
+
+尚未真机验证 / 仍缺：
+- 真实 Account Kit / CloudFoundationKit / 后端 API / KMS 托管 backup_dek_L1 / HUKS 密钥证明（当前 StubCloudTransport）
+- 防窥 HIDE 蒙层与超级隐私模式（需系统设置里开启两项功能）
+- 相机扫码、相册选图识别、Google Authenticator 互扫迁移（需要第二台设备/浏览器生成 otpauth 二维码）
+- HUKS 用户认证访问控制（AUTH_TOKEN）、RelationalStore、设备端自动化测试
