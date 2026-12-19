@@ -4,6 +4,7 @@ import { pasteboard } from '@kit.BasicServicesKit';
 import { promptAction } from '@kit.ArkUI';
 import { util } from '@kit.ArkTS';
 import { VaultStore } from '../service/vault-store';
+import { KeyManager } from '../service/key-manager';
 import { TotpItem, AppSettings, defaultSettings } from '../model/types';
 import { generateTotp, remainingSeconds, decodeBase32 } from '../core/totp';
 import { hmacFn, randomBytes } from '../core/crypto-harmony';
@@ -38,11 +39,13 @@ struct Index {
   @State fSecret: string = '';
   @State formError: string = '';
   private store: VaultStore | null = null;
+  private keys: KeyManager | null = null;
   private timer: number = -1;
 
   aboutToAppear(): void {
     const ctx = getContext(this) as common.UIAbilityContext;
-    this.store = new VaultStore(ctx);
+    this.keys = new KeyManager(ctx);
+    this.store = new VaultStore(ctx, this.keys);
     this.boot();
   }
 

@@ -1,18 +1,23 @@
-// VaultStore —— 本地数据层（初版：Preferences 持久化；后续迭代接入加密与 RelationalStore）
+// VaultStore —— 本地数据层：条目 JSON 经 KeyManager（local_dek + AES-256-GCM）加密后存 Preferences
 import { preferences } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
 import { TotpItem, AppSettings, defaultSettings } from '../model/types';
+import { KeyManager } from './key-manager';
 
 const PREF_NAME = 'aa_vault';
-const KEY_ITEMS = 'items_v1';
+const KEY_ITEMS_BOX = 'items_box_v1';
 const KEY_SETTINGS = 'settings_v1';
+const AAD_ITEMS = 'anchorlaw-auth|vault|2|items';
+const AAD_SETTINGS = 'anchorlaw-auth|vault|2|settings';
 
 export class VaultStore {
   private ctx: common.Context;
   private prefs: preferences.Preferences | null = null;
+  private keys: KeyManager;
 
-  constructor(ctx: common.Context) {
+  constructor(ctx: common.Context, keys: KeyManager) {
     this.ctx = ctx;
+    this.keys = keys;
   }
 
   private async getPrefs(): Promise<preferences.Preferences> {
@@ -25,26 +30,29 @@ export class VaultStore {
   async loadItems(): Promise<TotpItem[]> {
     try {
       const p = await this.getPrefs();
-      const raw = await p.get(KEY_ITEMS, '[]') as string;
-      const arr = JSON.parse(raw) as TotpItem[];
+      const box = await p.get(KEY_ITEMS_BOX, '') as string;
+      if (box.length === 0) return [];
+      const json = await this.keys.open(box, AAD_ITEMS);
+      const arr = JSON.parse(json) as TotpItem[];
       return Array.isArray(arr) ? arr : [];
-    } catch {
+    } catch (e) {
       return [];
     }
   }
 
   async saveItems(items: TotpItem[]): Promise<void> {
     const p = await this.getPrefs();
-    await p.put(KEY_ITEMS, JSON.stringify(items));
+    const box = await this.keys.seal(JSON.stringify(items), AAD_ITEMS);
+    await p.put(KEY_ITEMS_BOX, box);
     await p.flush();
   }
 
   async loadSettings(): Promise<AppSettings> {
     try {
       const p = await this.getPrefs();
-      const raw = await p.get(KEY_SETTINGS, '') as string;
-      if (!raw) return defaultSettings();
-      const s = JSON.parse(raw) as AppSettings;
+      const box = await p.get(KEY_SETTINGS, '') as string;
+      if (box.length === 0) return defaultSettings();
+      const s = JSON.parse(await this.keys.open(box, AAD_SETTINGS)) as AppSettings;
       const d = defaultSettings();
       return {
         graceSeconds: typeof s.graceSeconds === 'number' ? s.graceSeconds : d.graceSeconds,
@@ -53,14 +61,22 @@ export class VaultStore {
         lastBackupAt: typeof s.lastBackupAt === 'number' ? s.lastBackupAt : 0,
         autoSort: s.autoSort !== false,
       };
-    } catch {
+    } catch (e) {
       return defaultSettings();
     }
   }
 
   async saveSettings(s: AppSettings): Promise<void> {
     const p = await this.getPrefs();
-    await p.put(KEY_SETTINGS, JSON.stringify(s));
+    const box = await this.keys.seal(JSON.stringify(s), AAD_SETTINGS);
+    await p.put(KEY_SETTINGS, box);
     await p.flush();
+  }
+
+  async clearLocal(): Promise<void> {
+    const p = await this.getPrefs();
+    await p.clear();
+    await p.flush();
+    await this.keys.clearAll();
   }
 }
