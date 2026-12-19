@@ -535,6 +535,50 @@ def screen_settings(p):
     return ch
 
 
+def screen_l2_status(p):
+    """设置 → 隐私口令（L2）状态页（未启用）。"""
+    ch = status_bar(p)
+    ch += icon_back(16, 50, p["t1"])
+    ch.append(T(48, 50, "隐私口令（L2）", 20, p["t1"], weight=FONT_SEMI))
+    ch.append(T(20, 108, "启用后，标记为高敏的条目会用隐私口令再加密一层；云端与本地导出只保存密文，服务端无法解密。",
+                13, p["t2"], w=W - 40, lh=20))
+    # status card
+    ch.append(R(16, 196, W - 32, 148, p["surface"], r=18))
+    ch.append(T(32, 214, "状态", 14, p["t2"]))
+    ch.append(T(200, 214, "未启用", 14, p["t1"], w=128, align="right"))
+    ch.append(R(32, 248, W - 64, 0.5, p["divider"]))
+    ch.append(T(32, 262, "高敏条目", 14, p["t2"]))
+    ch.append(T(200, 262, "0 个", 14, p["t1"], w=128, align="right"))
+    ch.append(R(32, 296, W - 64, 0.5, p["divider"]))
+    ch.append(T(32, 310, "上次修改", 14, p["t2"]))
+    ch.append(T(200, 310, "—", 14, p["t1"], w=128, align="right"))
+    # primary
+    ch.append(R(16, 372, W - 32, 48, p["brand"], r=24))
+    ch.append(T(16, 385, "启用隐私口令", 16, p["on_brand"], weight=FONT_SEMI, w=W - 32, align="center"))
+    ch.append(T(20, 440, "忘记口令只能通过恢复码找回；两者都遗失，恢复备份时将无法恢复高敏条目。",
+                12, p["t3"], w=W - 40, lh=18))
+    return ch
+
+
+def screen_l2_confirm(p):
+    """设置页点「启用隐私口令」后的提醒窗。"""
+    ch = screen_l2_status(p)
+    ch.append(R(0, 0, W, H, "#0000008C"))
+    dx, dy, dw, dh = 28, 226, 304, 330
+    ch.append(R(dx, dy, dw, dh, p["surface"], r=20))
+    ch.append(T(dx + 24, dy + 24, "启用隐私口令（L2）？", 17, p["t1"], weight=FONT_SEMI))
+    ch.append(T(dx + 24, dy + 62,
+                "启用后，高敏（二级加密）条目会用隐私口令再加密一层，并随备份保存。\n"
+                "恢复备份时，如果隐私口令遗失，将无法恢复这些高敏条目的 2FA 数据。\n"
+                "恢复码可代替口令；恢复码也遗失则永久无法恢复。",
+                13, p["t2"], w=dw - 48, lh=21))
+    ch.append(R(dx + 24, dy + 242, dw - 48, 0.5, p["divider"]))
+    ch.append(R(dx + dw / 2, dy + 256, 0.5, 42, p["divider"]))
+    ch.append(T(dx, dy + 268, "取消", 16, p["t2"], w=dw / 2, align="center"))
+    ch.append(T(dx + dw / 2, dy + 268, "继续", 16, p["brand"], weight=FONT_SEMI, w=dw / 2, align="center"))
+    return ch
+
+
 def screen_l2_setup(p):
     ch = status_bar(p)
     ch += icon_back(16, 50, p["t1"])
@@ -631,6 +675,8 @@ SCREENS = [
     ("13_Vault_Dark_ShowCodes", lambda p: screen_vault(p, show=True), DARK),
     ("14_PassphraseSheet", lambda p: screen_sheet(p), LIGHT),
     ("15_TierConfirm", lambda p: screen_tier_dialog(p), LIGHT),
+    ("16_L2Status", lambda p: screen_l2_status(p), LIGHT),
+    ("17_L2Confirm", lambda p: screen_l2_confirm(p), LIGHT),
 ]
 
 
