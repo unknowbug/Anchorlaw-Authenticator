@@ -80,3 +80,9 @@ entries:
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.11：去掉 30 秒倒计时；接入鸿蒙系统防窥保护 dlpAntiPeep（26 蒙层页）；转移页双 chip'
+  - id: 'security-review:harmonyos-capabilities-001'
+    path: '../.investigations/ui-design-alignment/harmonyos-security-capabilities.md'
+    kind: analysis
+    status: draft
+    target_module: unassigned
+    note: 'HarmonyOS 安全能力清点：可直接采用 / 可选 / 不采用（含 setWindowPrivacyMode、dlpAntiPeep、superPrivacyMode、ASSET、HUKS、SafetyDetect 等）'
