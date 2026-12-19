@@ -79,8 +79,27 @@ export class BackupController {
     if (container === null || container.tier !== 'L2' || container.l2 === undefined) {
       throw new Error('NO_L2_BACKUP');
     }
-    const ok = await this.l2.unlockFromBlock(container.l2, passphrase);
-    if (ok) await this.l2.adoptBlock(container.l2);
+    const ok = await this.l2.unlockFromBlock(container.l2, passphrase, container.vault_id);
+    if (ok) {
+      await this.l2.adoptBlock(container.l2);
+      await this.store.setVaultId(container.vault_id);
+      this.vaultId = container.vault_id;
+    }
+    return ok;
+  }
+
+  /** 新设备：用云端容器 l2 块 + 恢复码解锁并采纳 L2 状态。 */
+  async unlockL2FromCloudWithRecovery(openid: string, code: string): Promise<boolean> {
+    const container = await this.transport.get(openid);
+    if (container === null || container.tier !== 'L2' || container.l2 === undefined) {
+      throw new Error('NO_L2_BACKUP');
+    }
+    const ok = await this.l2.unlockFromBlockWithRecovery(container.l2, code, container.vault_id);
+    if (ok) {
+      await this.l2.adoptBlock(container.l2);
+      await this.store.setVaultId(container.vault_id);
+      this.vaultId = container.vault_id;
+    }
     return ok;
   }
 
@@ -97,6 +116,10 @@ export class BackupController {
       const key = await this.devL1Key(openid);
       payload = await openL1(container, key);
     }
+    // 采纳备份的 vault_id（AAD 绑定），之后本地状态与云端以同一 vault_id 运算
+    await this.store.setVaultId(payload.vault_id);
+    this.vaultId = payload.vault_id;
+    this.l2.setVaultId(payload.vault_id);
     const items: TotpItem[] = payloadToItems(payload);
     await this.store.saveItems(items);
     return items.length;

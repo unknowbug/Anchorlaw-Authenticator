@@ -81,6 +81,12 @@ export class VaultStore {
     return v;
   }
 
+  async setVaultId(v: string): Promise<void> {
+    const p = await this.getPrefs();
+    await p.put(KEY_VAULT_ID, v);
+    await p.flush();
+  }
+
   async getOrCreateDeviceId(): Promise<string> {
     const p = await this.getPrefs();
     let v = await p.get(KEY_DEVICE_ID, '') as string;

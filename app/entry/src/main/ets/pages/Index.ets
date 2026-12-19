@@ -710,10 +710,24 @@ struct Index {
     }, delayMs);
   }
 
+  private clearTransient(): void {
+    this.showCodes = false;
+    this.codes = [];
+    this.transferUris = [];
+    this.transferIdx = 0;
+    this.singleUri = '';
+    this.batchSeen.clear();
+    this.dlgOpen = false;
+    this.dlgAction = '';
+    this.pendingMigration = [];
+    this.plusMenuOpen = false;
+  }
+
   onLockSignal(): void {
     if (this.locked) return;
     const grace = this.settings.graceSeconds;
     if (grace > 0) {
+      this.clearTransient();
       this.pendingLockAt = Date.now() + grace * 1000;
       this.scheduleGraceLock(grace * 1000);
       return;
@@ -758,6 +772,9 @@ struct Index {
     this.sortMode = false;
     this.sortDraft = [];
     this.plusMenuOpen = false;
+    this.dlgOpen = false;
+    this.dlgAction = '';
+    this.pendingMigration = [];
     this.searchOpen = false;
     this.query = '';
     this.antiPeepHidden = false;
@@ -1270,6 +1287,7 @@ struct Index {
     this.cloudBusy = true;
     try {
       const n = await this.backup.restore(this.devOpenid());
+      this.vaultId = await this.store!.getOrCreateVaultId();
       this.items = await this.store!.loadItems();
       await this.refreshCodes();
       promptAction.showToast({ message: '已恢复 ' + n.toString() + ' 个条目' });
@@ -1504,6 +1522,7 @@ struct Index {
     this.l2Error = '';
     try {
       const code = await this.l2.changePassphrase(this.l2NewPass);
+      await SystemSecurity.setPrivacyMode(getContext(this) as common.UIAbilityContext, false);
       let grouped = '';
       for (let i = 0; i < code.length; i += 4) {
         if (i > 0) grouped += ' ';
@@ -1555,8 +1574,36 @@ struct Index {
   private async ackRecovery(goSettings: boolean): Promise<void> {
     this.l2Recovery = '';
     const ok = await SystemSecurity.setPrivacyMode(getContext(this) as common.UIAbilityContext, true);
-    if (!ok) promptAction.showToast({ message: '隐私保护模式未能恢复' });
+    if (!ok) {
+      promptAction.showToast({ message: '隐私保护模式未能恢复，已锁定' });
+      this.lockNow();
+      return;
+    }
     if (goSettings) this.page = 'settings';
+  }
+
+  private async unlockCloudL2ByRecovery(): Promise<void> {
+    if (this.backup === null) return;
+    this.l2Busy = true;
+    this.l2Error = '';
+    try {
+      const ok = await this.backup.unlockL2FromCloudWithRecovery(this.devOpenid(), this.l2RecoveryInput);
+      if (!ok) {
+        this.l2Error = '恢复码错误';
+      } else {
+        this.l2Enabled = true;
+        this.l2Unlocked = true;
+        this.cloudL2Pending = false;
+        this.settings.l2Enabled = true;
+        if (this.store !== null) await this.store.saveSettings(this.settings);
+        this.l2RecoveryInput = '';
+        await this.doRestore();
+        this.page = 'vault';
+      }
+    } catch (e) {
+      this.l2Error = (e as Error).message === 'NO_L2_BACKUP' ? '云端没有 L2 备份' : '解锁失败';
+    }
+    this.l2Busy = false;
   }
 
   private async unlockCloudL2(): Promise<void> {
@@ -1644,8 +1691,12 @@ struct Index {
           if (this.l2Error.length > 0) {
             Text(this.l2Error).fontSize(12).fontColor('#E84026').margin({ top: 8 })
           }
-          Button(this.l2Busy ? '处理中…' : '解锁云端 L2 备份').width('100%').margin({ top: 16 })
+          Button(this.l2Busy ? '处理中…' : '解锁云端 L2 备份').width('100%').height(44).margin({ top: 16 })
             .enabled(!this.l2Busy).onClick(() => { this.unlockCloudL2(); })
+          TextInput({ placeholder: '或输入 32 位恢复码', text: $$this.l2RecoveryInput })
+            .onChange((v: string) => { this.l2RecoveryInput = v; }).width('100%').height(44).margin({ top: 10 }).backgroundColor('#FFFFFF').borderRadius(12)
+          Button('用恢复码解锁云端备份').width('100%').height(44).margin({ top: 8 })
+            .onClick(() => { this.unlockCloudL2ByRecovery(); })
         }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
       } else if (!this.l2Enabled) {
         Scroll() {
@@ -1671,6 +1722,8 @@ struct Index {
             if (this.l2Error.length > 0) {
               Text(this.l2Error).fontSize(12).fontColor('#E84026').width('100%').margin({ top: 8 })
             }
+            Text('云端已有 L2 备份？输入口令解锁恢复').fontSize(13).fontColor('#0A59F7').width('100%').margin({ top: 16 })
+              .onClick(() => { this.cloudL2Pending = true; this.l2Error = ''; this.l2Pass = ''; this.l2Pass2 = ''; })
           }.width('100%').padding({ left: 16, right: 16 })
         }.layoutWeight(1)
 
@@ -1842,7 +1895,7 @@ struct Index {
         .onClick(() => { this.plusMenuOpen = false; })
       }
 
-      if (this.dlgOpen) {
+      if (this.dlgOpen && !this.locked) {
         Column() {
           Column() {
             Text(this.dlgTitle).fontSize(18).fontWeight(FontWeight.Medium).fontColor('#182431')

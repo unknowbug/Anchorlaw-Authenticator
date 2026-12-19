@@ -149,16 +149,41 @@ export class L2Service {
   }
 
   /** 从云端备份容器的 l2 块解锁（新设备 / 本地无 l2_state）。成功后调用 adoptBlock 保存本地状态。 */
-  async unlockFromBlock(block: L2Block, passphrase: string): Promise<boolean> {
+  setVaultId(v: string): void {
+    this.vaultId = v;
+  }
+
+  async unlockFromBlock(block: L2Block, passphrase: string, vaultId: string): Promise<boolean> {
     this.dek = null;
     if (await this.backoffRemaining() > 0) return false;
     try {
       const kek = await this.deriveKek(passphrase, block.kdf);
-      const plain = await this.dec(kek, verifierAad(this.vaultId), block.verifier);
+      const plain = await this.dec(kek, verifierAad(vaultId), block.verifier);
       if (utf8Decode(plain) !== VERIFIER_PLAINTEXT) { await this.recordFailure(); return false; }
-      const dek = await this.dec(kek, wrappedDekAad(this.vaultId, block.kdf), block.wrapped_dek);
+      const dek = await this.dec(kek, wrappedDekAad(vaultId, block.kdf), block.wrapped_dek);
       if (dek.length !== 32) { await this.recordFailure(); return false; }
       this.dek = dek;
+      this.vaultId = vaultId;
+      await this.clearFailures();
+      return true;
+    } catch (e) {
+      this.dek = null;
+      await this.recordFailure();
+      return false;
+    }
+  }
+
+  async unlockFromBlockWithRecovery(block: L2Block, code: string, vaultId: string): Promise<boolean> {
+    this.dek = null;
+    if (await this.backoffRemaining() > 0) return false;
+    const norm = normalizeRecoveryCode(code);
+    if (norm.length === 0) { await this.recordFailure(); return false; }
+    try {
+      const rkek = await pbkdf2Sha256(utf8Encode(norm), base64Decode(block.recovery_kdf.salt), block.recovery_kdf.iter, 32);
+      const dek = await this.dec(rkek, recoveryWrappedAad(vaultId, block.recovery_kdf), block.recovery_wrapped);
+      if (dek.length !== 32) { await this.recordFailure(); return false; }
+      this.dek = dek;
+      this.vaultId = vaultId;
       await this.clearFailures();
       return true;
     } catch (e) {
