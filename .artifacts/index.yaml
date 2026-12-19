@@ -92,3 +92,9 @@ entries:
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.12：新增超级隐私模式提示页（27）；备份页说明加「不接入系统云备份」'
+  - id: 'ui-design:gap-check-2026-12-19'
+    path: '../.investigations/ui-design-alignment/gap-check-001.md'
+    kind: analysis
+    status: draft
+    target_module: unassigned
+    note: '设计文档 vs 已定方案冲突、UI 画出缺课、功能缺口与待拍板项（A/B/C 清单）'
