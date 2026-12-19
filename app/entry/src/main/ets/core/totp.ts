@@ -116,3 +116,25 @@ export function remainingSeconds(period: number, timeMs: number): number {
 export function remainingRatio(period: number, timeMs: number): number {
   return remainingSeconds(period, timeMs) / period;
 }
+
+/** RFC 4648 Base32 编码（带 '=' 填充）。 */
+export function encodeBase32(bytes: Uint8Array): string {
+  const out: string[] = [];
+  let buffer = 0;
+  let bits = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    buffer = ((buffer << 8) | (bytes[i] & 0xff)) & 0xffff;
+    bits += 8;
+    while (bits >= 5) {
+      bits -= 5;
+      out.push(B32_ALPHABET[(buffer >> bits) & 0x1f]);
+    }
+  }
+  if (bits > 0) {
+    out.push(B32_ALPHABET[(buffer << (5 - bits)) & 0x1f]);
+  }
+  while (out.length % 8 !== 0) {
+    out.push('=');
+  }
+  return out.join('');
+}
