@@ -198,6 +198,10 @@ def icon_drag(x, y, c, size=22):
               stroke=c, sw=1.8 * k, cap="round")]
 
 
+def icon_more(x, y, c, size=24):
+    return [E(x + 2, y + 9, 5, 5, fill=c), E(x + 10, y + 9, 5, 5, fill=c), E(x + 18, y + 9, 5, 5, fill=c)]
+
+
 def icon_lock(x, y, c, size=24):
     k = size / 24
     return [R(x + 5 * k, y + 10 * k, 14 * k, 11 * k, c, r=3 * k),
@@ -410,7 +414,7 @@ def screen_detail(p):
     ch = status_bar(p)
     ch += icon_back(16, 50, p["t1"])
     ch.append(T(48, 50, "GitHub", 20, p["t1"], weight=FONT_SEMI))
-    ch += icon_copy_outline(312, 50, p["t1"])
+    ch += icon_more(312, 50, p["t1"])
     # big ring with remaining seconds
     ch += [E(W / 2 - 70, 128, 140, 140, stroke=p["track"], sw=9),
            arc_vec(W / 2, 198, 70, -90, 360 * 24 / 30, p["brand"], 9)]
@@ -419,10 +423,6 @@ def screen_detail(p):
     ch.append(T(0, 288, "me@x.com", 14, p["t2"], w=W, align="center"))
     ch.append(T(0, 318, "123 456", 54, p["t1"], weight=FONT_SEMI, fam=MONO, w=W, align="center"))
     ch.append(T(0, 388, "点击复制验证码", 12, p["t3"], w=W, align="center"))
-    # danger button
-    cy = 440
-    ch.append(R(16, cy, W - 32, 48, p["surface"], r=18))
-    ch.append(T(0, cy + 12, "删除条目", 15, p["danger"], w=W, align="center"))
     return ch
 
 
@@ -938,20 +938,32 @@ def screen_audit_log(p):
     return ch
 
 
+def screen_item_more(p):
+    """详情页右上「⋯」进入的次级页：删除条目入口（确认框只做二次提醒，无系统认证）。"""
+    ch = status_bar(p)
+    ch += icon_back(16, 50, p["t1"])
+    ch.append(T(48, 50, "条目设置", 20, p["t1"], weight=FONT_SEMI))
+    ch.append(R(16, 110, W - 32, 56, p["surface"], r=18))
+    ch.append(T(32, 129, "删除条目", 15, p["danger"]))
+    ch += icon_chevron(324, 128, p["t3"], 16)
+    ch.append(T(20, 190, "删除后需重新添加，或从备份恢复。", 12, p["t3"], w=W - 40, lh=18))
+    return ch
+
+
 def screen_delete_item_confirm(p):
-    """删除条目：二次确认 + 随后系统身份验证（PIN 或生物识别）。"""
-    ch = screen_detail(p)
+    """删除条目确认（仅二次提醒；不做 PIN/生物验证）。"""
+    ch = screen_item_more(p)
     ch.append(R(0, 0, W, H, "#0000008C"))
-    dx, dy, dw, dh = 28, 236, 304, 310
+    dx, dy, dw, dh = 28, 236, 304, 250
     ch.append(R(dx, dy, dw, dh, p["surface"], r=20))
     ch.append(T(dx + 24, dy + 24, "删除条目？", 17, p["t1"], weight=FONT_SEMI))
     ch.append(T(dx + 24, dy + 62,
-                "从本机删除「GitHub · me@x.com」。\n删除后需重新添加或从备份恢复。\n\n继续后需要系统身份验证（PIN 或生物识别）。",
+                "从本机删除「GitHub · me@x.com」。\n删除后需重新添加或从备份恢复。",
                 13, p["t2"], w=dw - 48, lh=21))
-    ch.append(R(dx + 24, dy + 206, dw - 48, 0.5, p["divider"]))
-    ch.append(R(dx + dw / 2, dy + 220, 0.5, 42, p["divider"]))
-    ch.append(T(dx, dy + 232, "取消", 16, p["t2"], w=dw / 2, align="center"))
-    ch.append(T(dx + dw / 2, dy + 232, "删除", 16, p["danger"], weight=FONT_SEMI, w=dw / 2, align="center"))
+    ch.append(R(dx + 24, dy + 146, dw - 48, 0.5, p["divider"]))
+    ch.append(R(dx + dw / 2, dy + 160, 0.5, 42, p["divider"]))
+    ch.append(T(dx, dy + 172, "取消", 16, p["t2"], w=dw / 2, align="center"))
+    ch.append(T(dx + dw / 2, dy + 172, "删除", 16, p["danger"], weight=FONT_SEMI, w=dw / 2, align="center"))
     return ch
 
 
@@ -1093,6 +1105,7 @@ SCREENS = [
     ("41_DeleteItemConfirm", lambda p: screen_delete_item_confirm(p), LIGHT),
     ("42_ClearLocalConfirm", lambda p: screen_clear_local_confirm(p), LIGHT),
     ("43_DeleteCloudConfirm", lambda p: screen_delete_cloud_confirm(p), LIGHT),
+    ("44_ItemMore", lambda p: screen_item_more(p), LIGHT),
 ]
 
 

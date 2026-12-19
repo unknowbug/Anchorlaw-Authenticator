@@ -158,3 +158,9 @@ entries:
     status: draft
     target_module: unassigned
     note: '补充 §7：普通应用无法阻止系统设置清除数据/卸载；仅 MDM/系统特权可用；产品靠云备份恢复'
+  - id: 'ui-design:mockups-v0.21'
+    path: '../../design/README.md'
+    kind: mockup
+    status: draft
+    target_module: unassigned
+    note: 'UI 稿 v0.21：删除条目移至详情「⋯」→条目设置次级页（44）；删除仅二次确认不做系统认证；38 画板'
