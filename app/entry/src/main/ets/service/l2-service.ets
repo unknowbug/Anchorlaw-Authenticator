@@ -52,6 +52,38 @@ export class L2Service {
     return 'anchorlaw-auth|l2-state|2|' + this.vaultId;
   }
 
+  private async backoffRemaining(): Promise<number> {
+    const p = await this.getPrefs();
+    const until = await p.get('lock_until', 0) as number;
+    const left = until - Date.now();
+    return left > 0 ? left : 0;
+  }
+
+  private async recordFailure(): Promise<number> {
+    const p = await this.getPrefs();
+    const count = (await p.get('fail_count', 0) as number) + 1;
+    await p.put('fail_count', count);
+    let until = 0;
+    if (count >= 5) {
+      const sec = Math.min(30 * Math.pow(2, count - 5), 300);
+      until = Date.now() + sec * 1000;
+      await p.put('lock_until', until);
+    }
+    await p.flush();
+    return until > Date.now() ? until - Date.now() : 0;
+  }
+
+  private async clearFailures(): Promise<void> {
+    const p = await this.getPrefs();
+    await p.put('fail_count', 0);
+    await p.put('lock_until', 0);
+    await p.flush();
+  }
+
+  async getBackoffRemaining(): Promise<number> {
+    return await this.backoffRemaining();
+  }
+
   async loadState(): Promise<L2State | null> {
     try {
       const p = await this.getPrefs();
@@ -137,33 +169,43 @@ export class L2Service {
   }
 
   async unlock(passphrase: string): Promise<boolean> {
+    if (await this.backoffRemaining() > 0) return false;
     const st = await this.loadState();
     if (st === null) return false;
     try {
       const kek = await this.deriveKek(passphrase, st.kdf);
       const plain = await this.dec(kek, verifierAad(this.vaultId), st.verifier);
-      if (utf8Decode(plain) !== VERIFIER_PLAINTEXT) return false;
+      if (utf8Decode(plain) !== VERIFIER_PLAINTEXT) {
+        await this.recordFailure();
+        return false;
+      }
       this.dek = await this.dec(kek, wrappedDekAad(this.vaultId, st.kdf), st.wrappedDek);
-      return this.dek.length === 32;
+      if (this.dek.length !== 32) { this.dek = null; await this.recordFailure(); return false; }
+      await this.clearFailures();
+      return true;
     } catch (e) {
       this.dek = null;
+      await this.recordFailure();
       return false;
     }
   }
 
   async unlockWithRecovery(code: string): Promise<boolean> {
+    if (await this.backoffRemaining() > 0) return false;
     const norm = normalizeRecoveryCode(code);
-    if (norm.length === 0) return false;
+    if (norm.length === 0) { await this.recordFailure(); return false; }
     const st = await this.loadState();
     if (st === null) return false;
     try {
       const rkek = await pbkdf2Sha256(utf8Encode(norm), base64Decode(st.recoveryKdf.salt), st.recoveryKdf.iter, 32);
       const dek = await this.dec(rkek, recoveryWrappedAad(this.vaultId, st.recoveryKdf), st.recoveryWrapped);
-      if (dek.length !== 32) return false;
+      if (dek.length !== 32) { this.dek = null; await this.recordFailure(); return false; }
       this.dek = dek;
+      await this.clearFailures();
       return true;
     } catch (e) {
       this.dek = null;
+      await this.recordFailure();
       return false;
     }
   }

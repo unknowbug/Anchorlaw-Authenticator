@@ -908,8 +908,17 @@ struct Index {
     if (this.l2 === null) return;
     this.l2Busy = true;
     this.l2Error = '';
+    const wait = await this.l2.getBackoffRemaining();
+    if (wait > 0) {
+      this.l2Error = '多次错误，请稍后再试（' + Math.ceil(wait / 1000).toString() + ' 秒）';
+      this.l2Busy = false;
+      return;
+    }
     const ok = await this.l2.unlock(this.l2Pass);
-    if (!ok) this.l2Error = '口令错误';
+    if (!ok) {
+      const left = await this.l2.getBackoffRemaining();
+      this.l2Error = left > 0 ? '多次错误，请稍后再试（' + Math.ceil(left / 1000).toString() + ' 秒）' : '口令错误';
+    }
     this.l2Unlocked = ok;
     this.l2Pass = '';
     this.l2Busy = false;
@@ -939,6 +948,7 @@ struct Index {
   }
 
   private async clearLocal(): Promise<void> {
+    if (this.l2 !== null) { try { await this.l2.disable(); } catch (e) { /* ignore */ } }
     if (this.store !== null) await this.store.clearLocal();
     this.items = [];
     this.codes = [];
@@ -1111,7 +1121,13 @@ struct Index {
     Column() {
       Row() {
         Button('‹ 返回').backgroundColor(Color.Transparent).fontColor('#182431')
-          .onClick(() => { this.page = 'settings'; })
+          .onClick(() => {
+            if (this.l2Recovery.length > 0) {
+              this.l2Recovery = '';
+              SystemSecurity.setPrivacyMode(getContext(this) as common.UIAbilityContext, true);
+            }
+            this.page = 'settings';
+          })
         Text('隐私口令（L2）').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 })
       }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
 
