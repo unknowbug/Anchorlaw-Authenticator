@@ -1,4 +1,4 @@
-# UI 设计稿 v0.10（FigCraft）
+# UI 设计稿 v0.11（FigCraft）
 
 产品英文名：**Anchorlaw-Authenticator**（中文暂用「AA 验证器」）。主界面沿用微软验证器的卡片列表骨架，配色为项目 token（鸿蒙蓝 #0A59F7）。
 
@@ -6,7 +6,7 @@
 
 | 路径 | 说明 |
 |---|---|
-| `figcraft/Anchorlaw-Authenticator-v0.10.figcraft` | 设计源文件（25 个画板，可在 FigCraft 桌面端打开继续编辑；副本在 ~/Documents/） |
+| `figcraft/Anchorlaw-Authenticator-v0.11.figcraft` | 设计源文件（26 个画板，可在 FigCraft 桌面端打开继续编辑；副本在 ~/Documents/） |
 | `scripts/screens.json` | FigCraft 命令脚本（由 `build_ui.py` 生成） |
 | `build_ui.py` | 生成器：改布局/文案后重跑 |
 | `exports/*.png` | 每个画板一张 360×800 渲染图 |
@@ -31,7 +31,7 @@
 | 13_Backup_Overwrite | 服务器上已存在备份 → 警告 + 「覆盖上传」确认（只允许一份实体） |
 | 14_AutoRestore_Toast | 空库 + 已登录 → 自动下载云端备份（恢复提示） |
 | 15_Transfer_Entry | 转移账户入口：生成转移二维码 / 扫描二维码导入 |
-| 16_Transfer_QR | 转移二维码展示：禁截屏录屏（系统隐私模式）、30 秒倒计时、单屏一个码、无复制/保存 |
+| 16_Transfer_QR | 转移二维码展示：禁截屏录屏（系统隐私模式）+ 防窥保护 chip、无倒计时、单屏一个码、无复制/保存 |
 | 17_Transfer_Import | 扫码导入预览（3 个条目 → 确认导入） |
 | 18_TierConfirm | 详情页开启高敏（二级加密）提醒窗（备份恢复口径） |
 | 19_L2Status | 设置 → 隐私口令（L2）状态页 |
@@ -41,6 +41,7 @@
 | 23_Vault_Dark_ShowCodes | 主界面深色（显示码模式） |
 | 24_DataConflict | 登录后本机有条目 + 云端有备份：数据对照提醒窗（不会自动合并/覆盖；保持本机 / 用云端覆盖） |
 | 25_CloudRestoreConfirm | 从云端恢复覆盖本机的二次确认（列出将被替换的条目数与时间） |
+| 26_AntiPeep_Mask | 鸿蒙防窥保护命中：检测到他人注视屏幕 → 隐藏二维码蒙层 |
 
 ## 关键规则（本稿已画进图里）
 
@@ -50,7 +51,8 @@
 - **云备份**：登录华为账号后可**手动**上传；从不自动上传；上传前检查云端，已有备份必须确认**覆盖**（仅一份实体）；仅当本机为空且已登录时自动下载恢复。
 - **本机有数据 + 云端有备份**：不自动下载/合并；登录后弹出数据对照提醒窗（本机 N 条 / 云端 M 条 + 备份时间）→ 保持本机（默认）或 用云端覆盖（二次确认，说明会删除本机 N 条）。备份页改为「数据情况」：本机条目 / 云端备份 / 上次备份。
 - **迁移**：Google 兼容迁移二维码（otpauth-migration）+ 单条 otpauth://；V1 不做本地文件导出导入。
-- **二维码展示页**：强制系统 PIN 认证后才生成；`setWindowPrivacyMode(true)`（需 `ohos.permission.PRIVACY_WINDOW`）成功后才渲染；30 秒倒计时自动关闭；离开/切后台立即失效；不落盘、不进剪贴板、不写日志。
+- **二维码展示页**：强制系统 PIN 认证后才生成；`setWindowPrivacyMode(true)`（需 `ohos.permission.PRIVACY_WINDOW`）成功后才渲染；**不设倒计时自动关闭**（与 Google/Microsoft 验证器一致），离开/切后台/锁屏立即失效；不落盘、不进剪贴板、不写日志。
+- **防窥保护**：`@kit.DeviceSecurityKit` 的 `dlpAntiPeep`（系统前置摄像头感知，需用户在系统设置开启、仅部分设备支持）；检测到窥视 → 立即蒙层隐藏敏感内容（二维码/码/恢复码/口令）；不支持时不显示该 chip、正常展示。
 
 安全审查：`.investigations/ui-design-alignment/security-review-001.md`
 
@@ -59,9 +61,9 @@
 ```bash
 python3 design/build_ui.py
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  run design/scripts/screens.json --out design/figcraft/Anchorlaw-Authenticator-v0.10.figcraft
+  run design/scripts/screens.json --out design/figcraft/Anchorlaw-Authenticator-v0.11.figcraft
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/Anchorlaw-Authenticator-v0.10.figcraft
+  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/Anchorlaw-Authenticator-v0.11.figcraft
 ```
 
 ## 设计 token

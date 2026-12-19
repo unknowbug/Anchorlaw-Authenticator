@@ -74,3 +74,9 @@ entries:
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.10：备份页去掉「自动上传：从不」行（不可选，仅写在下方说明）'
+  - id: 'ui-design:mockups-v0.11'
+    path: '../../design/README.md'
+    kind: mockup
+    status: draft
+    target_module: unassigned
+    note: 'UI 稿 v0.11：去掉 30 秒倒计时；接入鸿蒙系统防窥保护 dlpAntiPeep（26 蒙层页）；转移页双 chip'

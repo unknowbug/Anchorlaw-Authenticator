@@ -765,23 +765,38 @@ def screen_transfer_entry(p):
     return ch
 
 
+def chip(p, x, y, w, label):
+    return [R(x, y, w, 30, p["brand_tint"], r=15),
+            *icon_lock(x + 12, y + 7, p["brand"], 16),
+            T(x + 32, y + 8, label, 12, p["brand"], weight=FONT_MED)]
+
+
 def screen_transfer_qr(p):
     ch = status_bar(p)
     ch += icon_back(16, 50, p["t1"])
     ch.append(T(48, 50, "转移账户", 20, p["t1"], weight=FONT_SEMI))
-    # privacy banner
-    bw2 = 196
-    ch.append(R((W - bw2) / 2, 96, bw2, 30, p["brand_tint"], r=15))
-    ch += icon_lock((W - bw2) / 2 + 14, 103, p["brand"], 16)
-    ch.append(T((W - bw2) / 2 + 36, 104, "已禁止截屏与录屏", 12, p["brand"], weight=FONT_MED))
+    # privacy chips: 系统隐私模式 + 防窥保护（设备支持且开启时）
+    ch += chip(p, 44, 96, 140, "已禁止截屏与录屏")
+    ch += chip(p, 192, 96, 124, "防窥保护已开启")
     ch.append(T(0, 140, "用新设备扫描下方二维码", 13, p["t2"], w=W, align="center"))
     # QR panel
     ch.append(R(64, 168, 232, 232, p["surface"], r=20))
     ch.append(qr_pseudo(80, 184, 200))
-    ch.append(T(0, 416, "28 秒后自动关闭", 14, p["t1"], w=W, align="center"))
-    ch.append(T(0, 442, "第 1 / 1 个二维码 · 共 5 个条目", 12, p["t3"], w=W, align="center"))
-    ch.append(T(30, 480, "二维码包含明文密钥，请勿截图或让他人查看；离开本页立即失效。",
-                12, p["t3"], w=W - 60, align="center", lh=18))
+    ch.append(T(0, 416, "第 1 / 1 个二维码 · 共 5 个条目", 12, p["t3"], w=W, align="center"))
+    ch.append(T(30, 446, "二维码包含明文密钥；离开本页立即失效。", 12, p["t3"], w=W - 60, align="center", lh=18))
+    ch.append(R(16, 724, W - 32, 48, p["brand"], r=24))
+    ch.append(T(16, 737, "关闭", 16, p["on_brand"], weight=FONT_SEMI, w=W - 32, align="center"))
+    return ch
+
+
+def screen_antipeep_mask(p):
+    """防窥保护（dlpAntiPeep）检测到窥视时：隐藏敏感内容。"""
+    ch = screen_transfer_qr(p)
+    ch.append(R(0, 0, W, H, p["bg"]))
+    ch.append(E(W / 2 - 36, 250, 72, 72, fill=p["brand_tint"]))
+    ch += icon_lock(W / 2 - 18, 268, p["brand"], 36)
+    ch.append(T(0, 350, "检测到有人注视屏幕", 18, p["t1"], weight=FONT_SEMI, w=W, align="center"))
+    ch.append(T(40, 384, "二维码已隐藏。请移开视线后再查看。", 13, p["t2"], w=W - 80, align="center", lh=20))
     ch.append(R(16, 724, W - 32, 48, p["brand"], r=24))
     ch.append(T(16, 737, "关闭", 16, p["on_brand"], weight=FONT_SEMI, w=W - 32, align="center"))
     return ch
@@ -852,6 +867,7 @@ SCREENS = [
     ("23_Vault_Dark_ShowCodes", lambda p: screen_vault(p, show=True), DARK),
     ("24_DataConflict", lambda p: screen_data_conflict(p), LIGHT),
     ("25_CloudRestoreConfirm", lambda p: screen_cloud_restore_confirm(p), LIGHT),
+    ("26_AntiPeep_Mask", lambda p: screen_antipeep_mask(p), LIGHT),
 ]
 
 
