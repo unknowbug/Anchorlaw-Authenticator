@@ -118,3 +118,27 @@
 
 - C9 补齐：41_DeleteItemConfirm / 42_ClearLocalConfirm / 43_DeleteCloudConfirm 画板；13（覆盖云端）与 25（覆盖本机）对话框文案补「继续后需要系统身份验证」。
 - 规则：所有破坏性操作 = 确认框（说明后果）→ 系统身份验证（UserAuthenticationKit：PIN 或生物识别；人脸仅 ATL4）→ 执行；取消/失败不执行。
+
+## J. 距离「可以开始做」的剩余缺口（2026-12-19）
+
+### P0 开工前必须闭环
+1. **设计文档同步**：`harmony-2fa-authenticator-design.md`（v0.1）仍是旧口径（高敏/tier、本地导出、系统云备份、6/7/8、合并冲突、备份队列…），需按 D1–D42 改版，避免双事实源。
+2. **备份协议与后端规范（最大缺口）**：云备份容器/载荷格式与版本、密钥层次（vault DEK / L2_DEK / KEK / recovery code）、上传/下载/覆盖/删除/账号绑定 API、HUKS 密钥证明的服务端校验流程、KDF 参数、AAD、单实体语义、并发与错误码——目前只有 UI 规则，无协议文档。
+3. **L2 细节定稿**：口令→KEK 派生参数、弱口令检测规则（长度/重复/常见口令/黑名单）、口令会话缓存、修改口令后旧恢复码作废、关闭 L2 后现有 L2 云备份的处理。
+4. **迁移二维码格式规范 + 真机验证**：otpauth-migration protobuf 字段、batch 规则、name/label 约定、7 位/非 30 秒处理、单条 otpauth:// 生成规则；使用当前版 Google Authenticator 真机双向实测；相册识别用哪个系统 API。
+5. **API 可用性小样**：HUKS（用户认证访问控制/密钥证明）、UserAuthenticationKit（ATL4/FACE/PIN）、dlpAntiPeep、superPrivacyMode、窗口隐私模式、pasteboard clearDataSync、Scan Kit、BackupExtensionAbility（仅留痕）、Account Kit、CloudFoundationKit。
+6. **测试基线**：RFC 4226/6238 TOTP 向量（SHA1/256/512、6/8 位）、UI-AC 自动化验证方案、真机/模拟器测试范围、anchor 标注计划。
+7. **工程形态**：ArkTS Stage 工程结构、包名/签名/应用图标/启动页（未设计）、权限清单（PRIVACY_WINDOW / INTERNET / GET_NETWORK_INFO 等）、构建流水线。
+8. **流程状态**：UI 规范为 draft，需要独立 Judge 审查 → candidate → 人类 confirmed；实施规范（stage 1）尚未起草。
+
+### P1 画板/规范待补（不挡协议设计）
+- 条目编辑页（发行方 / 账号 / 替换密钥）——先定是否支持编辑
+- 重复条目确认框、扫码结果确认
+- 免重复认证选项弹窗
+- 错误态：上传失败/离线/恢复失败/备份损坏/口令失败退避/导入不合法
+- 单条 otpauth:// 二维码页
+- 搜索激活 + 无结果
+- Gate 失败 / 系统锁定 / 解锁中状态
+- 退出登录确认
+- 深色全页面、无障碍/大字号
+- 开源许可页
