@@ -848,7 +848,7 @@ struct Index {
       }.width('100%').padding({ left: 20, right: 20, top: 16, bottom: 10 }).alignItems(VerticalAlign.Center)
 
       if (this.searchOpen) {
-        TextInput({ placeholder: '搜索发行方或账号', text: this.query })
+        TextInput({ placeholder: '搜索发行方或账号', text: $$this.query })
           .onChange((v: string) => { this.query = v; })
           .width('92%').height(40).margin({ bottom: 6 })
       }
@@ -973,15 +973,15 @@ struct Index {
       }
       Column() {
         Text('发行方').fontSize(13).fontColor('#5E6670').width('100%')
-        TextInput({ placeholder: '如 GitHub', text: this.fIssuer })
+        TextInput({ placeholder: '如 GitHub', text: $$this.fIssuer })
           .onChange((v: string) => { this.fIssuer = v; })
           .width('100%').height(48).margin({ top: 6 })
         Text('账号').fontSize(13).fontColor('#5E6670').width('100%').margin({ top: 16 })
-        TextInput({ placeholder: '如 me@example.com', text: this.fAccount })
+        TextInput({ placeholder: '如 me@example.com', text: $$this.fAccount })
           .onChange((v: string) => { this.fAccount = v; })
           .width('100%').height(48).margin({ top: 6 })
         Text('密钥（Base32）').fontSize(13).fontColor('#5E6670').width('100%').margin({ top: 16 })
-        TextInput({ placeholder: '如 JBSWY3DPEHPK3PXP', text: this.fSecret })
+        TextInput({ placeholder: '如 JBSWY3DPEHPK3PXP', text: $$this.fSecret })
           .onChange((v: string) => { this.fSecret = v; })
           .width('100%').height(48).margin({ top: 6 })
         if (this.formError.length > 0) {
@@ -998,7 +998,7 @@ struct Index {
             .onClick(() => { this.fDigits = this.fDigits === 6 ? 8 : 6; })
         }.width('100%').margin({ top: 16 })
         Text('周期（秒，15–120）').fontSize(12).fontColor('#8A9099').width('100%').margin({ top: 8 })
-        TextInput({ placeholder: '30', text: this.fPeriod })
+        TextInput({ placeholder: '30', text: $$this.fPeriod })
           .type(InputType.Number).onChange((v: string) => { this.fPeriod = v; })
           .width('100%').height(44).margin({ top: 4 })
       }.width('100%').padding({ left: 16, right: 16 })
@@ -1445,7 +1445,7 @@ struct Index {
         Column() {
           Text('云端存在 L2 加密备份。请输入当时的隐私口令解锁并恢复；成功后本机也将启用 L2。')
             .fontSize(13).fontColor('#5E6670')
-          TextInput({ placeholder: '隐私口令', text: this.l2Pass })
+          TextInput({ placeholder: '隐私口令', text: $$this.l2Pass })
             .type(InputType.Password).onChange((v: string) => { this.l2Pass = v; }).margin({ top: 16 })
           if (this.l2Error.length > 0) {
             Text(this.l2Error).fontSize(12).fontColor('#E84026').margin({ top: 8 })
@@ -1456,9 +1456,9 @@ struct Index {
       } else if (!this.l2Enabled) {
         Column() {
           Text('启用后，云端备份会用口令再加密一层；服务端无法解密。').fontSize(13).fontColor('#5E6670')
-          TextInput({ placeholder: '口令（至少 10 位）', text: this.l2Pass })
+          TextInput({ placeholder: '口令（至少 10 位）', text: $$this.l2Pass })
             .type(InputType.Password).onChange((v: string) => { this.l2Pass = v; }).margin({ top: 16 })
-          TextInput({ placeholder: '确认口令', text: this.l2Pass2 })
+          TextInput({ placeholder: '确认口令', text: $$this.l2Pass2 })
             .type(InputType.Password).onChange((v: string) => { this.l2Pass2 = v; }).margin({ top: 10 })
           if (this.l2Error.length > 0) {
             Text(this.l2Error).fontSize(12).fontColor('#E84026').margin({ top: 8 })
@@ -1469,18 +1469,18 @@ struct Index {
       } else {
         Column() {
           Text('L2 云端备份加密已开启').fontSize(16).fontWeight(FontWeight.Medium).fontColor('#182431')
-          TextInput({ placeholder: '输入隐私口令解锁备份', text: this.l2Pass })
+          TextInput({ placeholder: '输入隐私口令解锁备份', text: $$this.l2Pass })
             .type(InputType.Password).onChange((v: string) => { this.l2Pass = v; }).margin({ top: 16 })
           if (this.l2Error.length > 0) {
             Text(this.l2Error).fontSize(12).fontColor('#E84026').margin({ top: 8 })
           }
           Button(this.l2Unlocked ? '已解锁（会话中）' : (this.l2Busy ? '处理中…' : '解锁')).width('100%').margin({ top: 16 })
             .enabled(!this.l2Busy).onClick(() => { this.unlockL2(); })
-          TextInput({ placeholder: '或输入 32 位恢复码解锁', text: this.l2RecoveryInput })
+          TextInput({ placeholder: '或输入 32 位恢复码解锁', text: $$this.l2RecoveryInput })
             .onChange((v: string) => { this.l2RecoveryInput = v; }).margin({ top: 12 })
           Button('使用恢复码解锁').width('100%').margin({ top: 8 }).onClick(() => { this.unlockL2ByRecovery(); })
           if (this.l2Unlocked) {
-            TextInput({ placeholder: '新口令（至少 10 位）', text: this.l2NewPass })
+            TextInput({ placeholder: '新口令（至少 10 位）', text: $$this.l2NewPass })
               .type(InputType.Password).onChange((v: string) => { this.l2NewPass = v; }).margin({ top: 20 })
             Button('修改口令').width('100%').margin({ top: 8 }).onClick(() => { this.changeL2Pass(); })
           }
