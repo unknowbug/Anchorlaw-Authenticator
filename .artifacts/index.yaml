@@ -1,0 +1,16 @@
+schema_version: 1
+project: Anchorlaw-Authenticator
+module: swe
+entries:
+  - id: 'ui-design:ui-design-v0.1'
+    path: 'ui-design/ui-design-v0.1.md'
+    kind: spec
+    status: draft
+    target_module: unassigned
+    note: 'UI 设计规范 v0.1（技术文档，首版草案，待人类对齐确认）'
+  - id: 'ui-design:judge-review-001'
+    path: '../.investigations/ui-design-alignment/review-001.md'
+    kind: review
+    status: draft
+    target_module: unassigned
+    note: '隔离 Judge 对 UI 规范 v0.1 的审查意见'
