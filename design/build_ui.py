@@ -974,7 +974,7 @@ def screen_clear_local_confirm(p):
     ch.append(R(dx, dy, dw, dh, p["surface"], r=20))
     ch.append(T(dx + 24, dy + 24, "清空本机数据？", 17, p["t1"], weight=FONT_SEMI))
     ch.append(T(dx + 24, dy + 62,
-                "将删除本机全部验证码条目与本地密钥。\n云端备份不受影响。\n此操作无法撤销。\n继续后需要系统身份验证（PIN 或生物识别）。",
+                "将删除本机全部验证码条目与本地密钥。\n云端备份不受影响。\n此操作无法撤销。",
                 13, p["t2"], w=dw - 48, lh=21))
     ch.append(R(dx + 24, dy + 224, dw - 48, 0.5, p["divider"]))
     ch.append(R(dx + dw / 2, dy + 238, 0.5, 42, p["divider"]))

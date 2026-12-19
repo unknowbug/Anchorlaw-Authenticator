@@ -164,3 +164,9 @@ entries:
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.21：删除条目移至详情「⋯」→条目设置次级页（44）；删除仅二次确认不做系统认证；38 画板'
+  - id: 'ui-design:mockups-v0.22'
+    path: '../../design/README.md'
+    kind: mockup
+    status: draft
+    target_module: unassigned
+    note: 'UI 稿 v0.22：清空本机数据改为仅二次确认（无系统认证）；系统认证只保留给云端操作'

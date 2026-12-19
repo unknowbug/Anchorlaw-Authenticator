@@ -1,4 +1,4 @@
-# UI 设计稿 v0.21（FigCraft）
+# UI 设计稿 v0.22（FigCraft）
 
 产品英文名：**Anchorlaw-Authenticator**（中文暂用「AA验证器」）。主界面沿用微软验证器的卡片列表骨架，配色为项目 token（鸿蒙蓝 #0A59F7）。
 
@@ -6,7 +6,7 @@
 
 | 路径 | 说明 |
 |---|---|
-| `figcraft/Anchorlaw-Authenticator-v0.21.figcraft` | 设计源文件（38 个画板，可在 FigCraft 桌面端打开继续编辑；副本在 ~/Documents/） |
+| `figcraft/Anchorlaw-Authenticator-v0.22.figcraft` | 设计源文件（38 个画板，可在 FigCraft 桌面端打开继续编辑；副本在 ~/Documents/） |
 | `scripts/screens.json` | FigCraft 命令脚本（由 `build_ui.py` 生成） |
 | `build_ui.py` | 生成器：改布局/文案后重跑 |
 | `exports/*.png` | 每个画板一张 360×800 渲染图 |
@@ -55,7 +55,8 @@
 - **列表默认隐藏码**；「+」菜单里「显示一次性密码」开关打开后列表才显示全部码；码与倒计时环在账号信息下一行，同一 Panel。
 - **详情页**无高敏开关（高敏已取消），不显示算法/位数/周期，只保留验证码区域与删除。
 - **删除条目（D41）**：详情页不显示删除按钮，右上「⋯」进 44_ItemMore 次级页 → 删除条目 → 41 确认框（仅二次确认，不做 PIN/生物验证）→ 直接删除。
-- **其他破坏性操作（D40）**：清空本机数据、删除云端备份、用云端覆盖本机、覆盖上传云端备份——确认框后再过系统认证（PIN 或生物识别；人脸仍仅 ATL4）；取消/失败不执行。
+- **本机操作（D42）**：清空本机数据——仅确认框（说明云端不受影响、不可撤销），不做 PIN/生物验证。
+- **云端操作（D40）**：删除云端备份、用云端覆盖本机、覆盖上传云端备份——确认框后再过系统认证（PIN 或生物识别；人脸仍仅 ATL4）；取消/失败不执行。
 - **手动排序（A9）**：Vault 顶栏排序图标 → 40_SortMode（拖动把手、长按拖动、右上「完成」），顺序写入 sort_order。
 - **L2 口令规则（A10）**：强制至少 10 位 + 简单弱口令检测（如 1234567890、全同字符会被拒绝）。
 - **V1 不做合并（A4）**：数据对照只有「保持本机 / 用云端覆盖」；设计文档 §10 合并规则删除。
@@ -84,9 +85,9 @@
 ```bash
 python3 design/build_ui.py
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  run design/scripts/screens.json --out design/figcraft/Anchorlaw-Authenticator-v0.21.figcraft
+  run design/scripts/screens.json --out design/figcraft/Anchorlaw-Authenticator-v0.22.figcraft
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/Anchorlaw-Authenticator-v0.21.figcraft
+  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/Anchorlaw-Authenticator-v0.22.figcraft
 ```
 
 ## 设计 token
