@@ -1,12 +1,12 @@
-# UI 设计稿 v0.17（FigCraft）
+# UI 设计稿 v0.18（FigCraft）
 
-产品英文名：**Anchorlaw-Authenticator**（中文暂用「AA 验证器」）。主界面沿用微软验证器的卡片列表骨架，配色为项目 token（鸿蒙蓝 #0A59F7）。
+产品英文名：**Anchorlaw-Authenticator**（中文暂用「AA验证器」）。主界面沿用微软验证器的卡片列表骨架，配色为项目 token（鸿蒙蓝 #0A59F7）。
 
 ## 文件
 
 | 路径 | 说明 |
 |---|---|
-| `figcraft/Anchorlaw-Authenticator-v0.17.figcraft` | 设计源文件（37 个画板，可在 FigCraft 桌面端打开继续编辑；副本在 ~/Documents/） |
+| `figcraft/Anchorlaw-Authenticator-v0.18.figcraft` | 设计源文件（38 个画板，可在 FigCraft 桌面端打开继续编辑；副本在 ~/Documents/） |
 | `scripts/screens.json` | FigCraft 命令脚本（由 `build_ui.py` 生成） |
 | `build_ui.py` | 生成器：改布局/文案后重跑 |
 | `exports/*.png` | 每个画板一张 360×800 渲染图 |
@@ -58,6 +58,9 @@
 
 - **列表默认隐藏码**；「+」菜单里「显示一次性密码」开关打开后列表才显示全部码；码与倒计时环在账号信息下一行，同一 Panel。
 - **详情页**只保留高敏开关 + 删除，不显示算法/位数/周期。
+- **手动排序（A9）**：Vault 顶栏排序图标 → 40_SortMode（拖动把手、长按拖动、右上「完成」），顺序写入 sort_order。
+- **L2 口令规则（A10）**：强制至少 10 位 + 简单弱口令检测（如 1234567890、全同字符会被拒绝）。
+- **V1 不做合并（A4）**：数据对照只有「保持本机 / 用云端覆盖」；设计文档 §10 合并规则删除。
 - **高敏 = tier=2 = L2 二次加密**；开启入口（详情页开关、设置页启用 L2）都先弹提醒窗（备份恢复时口令遗失无法恢复该条 2FA 数据；恢复码可代替；均遗失则永久无法恢复）。
 - **云备份**：登录华为账号后可**手动**上传；从不自动上传；上传前检查云端，已有备份必须确认**覆盖**（仅一份实体）；仅当本机为空且已登录时自动下载恢复。
 - **系统云备份**：只同步导出留痕（不含验证码与密钥）；BackupExtensionAbility 仅打包留痕目录。
@@ -83,9 +86,9 @@
 ```bash
 python3 design/build_ui.py
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  run design/scripts/screens.json --out design/figcraft/Anchorlaw-Authenticator-v0.17.figcraft
+  run design/scripts/screens.json --out design/figcraft/Anchorlaw-Authenticator-v0.18.figcraft
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/Anchorlaw-Authenticator-v0.17.figcraft
+  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/Anchorlaw-Authenticator-v0.18.figcraft
 ```
 
 ## 设计 token

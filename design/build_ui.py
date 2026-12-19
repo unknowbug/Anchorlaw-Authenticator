@@ -184,6 +184,20 @@ def icon_photo(x, y, c, size=24):
               (3, 12, 18, 6), size / 24, stroke=c, sw=2 * (size / 24), cap="round")]
 
 
+def icon_sort(x, y, c, size=22):
+    k = size / 24
+    return [V(x + 5 * k, y + 4 * k, "M9 4 L9 20 M5 8 L9 4 L13 8", (5, 4, 8, 16), k,
+              stroke=c, sw=1.8 * k, cap="round"),
+            V(x + 12 * k, y + 4 * k, "M15 20 L15 4 M11 16 L15 20 L19 16", (11, 4, 8, 16), k,
+              stroke=c, sw=1.8 * k, cap="round")]
+
+
+def icon_drag(x, y, c, size=22):
+    k = size / 24
+    return [V(x + 5 * k, y + 7 * k, "M5 7 L19 7 M5 12 L19 12 M5 17 L19 17", (5, 7, 14, 10), k,
+              stroke=c, sw=1.8 * k, cap="round")]
+
+
 def icon_lock(x, y, c, size=24):
     k = size / 24
     return [R(x + 5 * k, y + 10 * k, 14 * k, 11 * k, c, r=3 * k),
@@ -287,7 +301,7 @@ def switch(p, x, y, on=False):
 
 
 def account_card(p, y, issuer, account, code, remaining, letter, color, tier=False, warn=False,
-                 show_code=False):
+                 show_code=False, reorder=False):
     x, w = 16, W - 32
     out = []
     if not show_code:
@@ -298,7 +312,10 @@ def account_card(p, y, issuer, account, code, remaining, letter, color, tier=Fal
         out.append(T(x + 72, y + 40, account, 13, p["t2"]))
         if tier:
             out += badge_tier(p, x + 72 + text_w(issuer, 17) + 8, y + 16)
-        out += icon_chevron(x + w - 32, y + 29, p["t3"], 18)
+        if reorder:
+            out += icon_drag(x + w - 34, y + 27, p["t3"], 20)
+        else:
+            out += icon_chevron(x + w - 32, y + 29, p["t3"], 18)
         return out
     h = 116
     out.append(R(x, y, w, h, p["surface"], r=18))
@@ -320,7 +337,7 @@ def screen_gate(p):
     # lock glyph
     ch += [E(W / 2 - 48, 196, 96, 96, fill=p["brand_tint"])]
     ch += icon_lock(W / 2 - 28, 214, p["brand"], 56)
-    ch.append(T(0, 330, "AA 验证器", 26, p["t1"], weight=FONT_BOLD, w=W, align="center"))
+    ch.append(T(0, 330, "AA验证器", 26, p["t1"], weight=FONT_BOLD, w=W, align="center"))
     ch.append(T(0, 374, "需要验证身份后才能查看验证码", 15, p["t2"], w=W, align="center"))
     ch.append(R(40, 450, 280, 48, p["brand"], r=24))
     ch.append(T(40, 463, "验证身份", 17, p["on_brand"], weight=FONT_SEMI, w=280, align="center"))
@@ -330,7 +347,7 @@ def screen_gate(p):
 
 def screen_vault(p, show=False):
     ch = status_bar(p)
-    ch += top_bar(p, "验证码", right_icons=[(icon_search, 272), (icon_plus, 316)])
+    ch += top_bar(p, "验证码", right_icons=[(icon_search, 272), (icon_plus, 316), (icon_sort, 228)])
     cards = [
         ("GitHub", "me@x.com", "123 456", 24, "G", "#24292F", False, False),
         ("AWS", "root@corp", "654 321", 4, "A", "#ED6F21", True, True),
@@ -365,9 +382,29 @@ def screen_plus_menu(p):
     return ch
 
 
+def screen_sort_mode(p):
+    """手动排序模式：长按拖动，右上「完成」。"""
+    ch = status_bar(p)
+    ch.append(T(20, 50, "排序", 20, p["t1"], weight=FONT_SEMI))
+    ch.append(T(260, 52, "完成", 15, p["brand"], weight=FONT_SEMI, w=84, align="right"))
+    ch.append(T(20, 96, "长按拖动卡片，调整验证码显示顺序", 12, p["t3"]))
+    cards = [
+        ("GitHub", "me@x.com", "123 456", 24, "G", "#24292F", False, False),
+        ("AWS", "root@corp", "654 321", 4, "A", "#ED6F21", True, True),
+        ("Google", "alice@gmail.com", "891 042", 18, "G", "#1A73E8", False, False),
+        ("Steam", "steamuser_01", "512 930", 11, "S", "#1B2838", False, False),
+        ("Apple", "alice@icloud.com", "904 776", 8, "A", "#333333", False, False),
+    ]
+    y = 128
+    for c in cards:
+        ch += account_card(p, y, *c, show_code=False, reorder=True)
+        y += 86
+    return ch
+
+
 def screen_empty(p):
     ch = status_bar(p)
-    ch += top_bar(p, "验证码", right_icons=[(icon_search, 272), (icon_plus, 316)])
+    ch += top_bar(p, "验证码", right_icons=[(icon_search, 272), (icon_plus, 316), (icon_sort, 228)])
     ch += [E(W / 2 - 44, 210, 88, 88, fill=p["brand_tint"])]
     ch += icon_key(W / 2 - 20, 234, p["brand"], 40)
     ch.append(T(0, 330, "还没有验证码", 18, p["t1"], weight=FONT_SEMI, w=W, align="center"))
@@ -584,9 +621,9 @@ def screen_l2_setup(p):
     ch.append(T(48, 50, "设置隐私口令", 20, p["t1"], weight=FONT_SEMI))
     ch.append(T(20, 108, "启用后，标记为高敏的条目将用你设置的口令再加密一层；服务端无法解密。",
                 13, p["t2"], w=W - 40, lh=20))
-    ch += input_field(p, 178, "口令", "至少 10 个字符")
+    ch += input_field(p, 178, "口令", "至少 10 位")
     ch += input_field(p, 264, "确认口令", "再次输入口令")
-    ch.append(T(20, 344, "建议至少 10 个字符", 12, p["t3"]))
+    ch.append(T(20, 344, "至少 10 位；简单或重复口令会被拒绝（如 1234567890、aaaaaaaaaa）", 11, p["t3"], w=W - 40, lh=16))
     # checkbox
     ch.append(R(20, 396, 20, 20, "#00000000", r=5, stroke=p["t3"], sw=1.6))
     ch.append(T(50, 394, "我已知晓：恢复备份时，隐私口令遗失将无法恢复高敏条目；恢复码可代替口令，恢复码也遗失则永久无法恢复。",
@@ -820,9 +857,9 @@ def screen_l2_change_passphrase(p):
     ch.append(T(48, 50, "修改隐私口令", 20, p["t1"], weight=FONT_SEMI))
     ch.append(T(20, 104, "修改后旧口令与旧恢复码立即失效。", 13, p["t2"], w=W - 40))
     ch += input_field(p, 150, "当前口令", "输入当前隐私口令")
-    ch += input_field(p, 232, "新口令", "至少 10 个字符")
+    ch += input_field(p, 232, "新口令", "至少 10 位")
     ch += input_field(p, 314, "确认新口令", "再次输入新口令")
-    ch.append(T(20, 396, "建议至少 10 个字符", 12, p["t3"]))
+    ch.append(T(20, 396, "至少 10 位；简单或重复口令会被拒绝", 11, p["t3"], w=W - 40))
     ch.append(R(20, 444, 20, 20, "#00000000", r=5, stroke=p["t3"], sw=1.6))
     ch.append(T(50, 442, "我已知晓：忘记口令只能通过恢复码找回；新恢复码将替代旧恢复码，旧恢复码立即作废。",
                 12, p["t2"], w=W - 72, lh=18))
@@ -929,7 +966,7 @@ def screen_about(p):
     ch.append(E(W / 2 - 44, 124, 88, 88, fill=p["brand_tint"]))
     ch += icon_key(W / 2 - 20, 148, p["brand"], 40)
     ch.append(T(0, 236, "Anchorlaw-Authenticator", 17, p["t1"], weight=FONT_SEMI, w=W, align="center"))
-    ch.append(T(0, 264, "AA 验证器 · 1.0.0 (1)", 12, p["t2"], w=W, align="center"))
+    ch.append(T(0, 264, "AA验证器 · 1.0.0 (1)", 12, p["t2"], w=W, align="center"))
     y = 312
     ch.append(R(16, y, W - 32, 3 * 56, p["surface"], r=18))
     rows = ["隐私政策", "导出留痕", "开源许可"]
@@ -1090,6 +1127,7 @@ SCREENS = [
     ("36_L2ChangePassphrase", lambda p: screen_l2_change_passphrase(p), LIGHT),
     ("37_L2NeedsEnable", lambda p: screen_l2_needs_enable(p), LIGHT),
     ("38_TierOffConfirm", lambda p: screen_tier_off_confirm(p), LIGHT),
+    ("40_SortMode", lambda p: screen_sort_mode(p), LIGHT),
 ]
 
 
