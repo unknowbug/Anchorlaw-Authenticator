@@ -14,3 +14,9 @@ entries:
     status: draft
     target_module: unassigned
     note: '隔离 Judge 对 UI 规范 v0.1 的审查意见'
+  - id: 'ui-design:mockups-v0.1'
+    path: '../../design/README.md'
+    kind: mockup
+    status: draft
+    target_module: unassigned
+    note: 'FigCraft UI 线框稿 v0.1（12 画板），源文件 design/figcraft/AA-Authenticator-v0.1.figcraft'

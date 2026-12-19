@@ -1,0 +1,595 @@
+#!/usr/bin/env python3
+"""AA 验证器（Anchorlaw Authenticator）UI 线框稿生成器 — FigCraft 命令脚本。
+
+用法:
+    python3 design/build_ui.py            # 写 design/scripts/screens.json
+然后:
+    flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
+        run design/scripts/screens.json --out design/figcraft/AA-Authenticator-v0.1.figcraft
+    for each frame: figcraft-cli export --node <name> --out design/exports/<name>.png <file>
+"""
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+W, H = 360, 800
+
+SANS = "Noto Sans CJK SC"
+MONO = "Liberation Mono"
+
+LIGHT = dict(
+    bg="#F1F3F5", surface="#FFFFFF", surface2="#F5F6F7", t1="#182431", t2="#5E6670",
+    t3="#8A9099", brand="#0A59F7", brand_tint="#E7F0FF", warn="#ED6F21", warn_tint="#FFF1E6",
+    danger="#E84026", success="#64BB5C", divider="#E5E7EA", track="#DCE7FB", tabbar="#FFFFFF",
+    on_brand="#FFFFFF",
+)
+DARK = dict(
+    bg="#000000", surface="#1C1C1E", surface2="#2A2A2C", t1="#E6E8EB", t2="#A3A9B3",
+    t3="#7A8088", brand="#317AF7", brand_tint="#162741", warn="#FF9F5A", warn_tint="#3A2413",
+    danger="#FF6B5B", success="#6FCF69", divider="#33353A", track="#1E3A66", tabbar="#1C1C1E",
+    on_brand="#FFFFFF",
+)
+
+FONT_REG = 400
+FONT_MED = 500
+FONT_SEMI = 600
+FONT_BOLD = 700
+
+
+def T(x, y, s, size, color, weight=FONT_REG, fam=SANS, w=None, align=None, name=None,
+      ls=None, lh=None):
+    n = {"type": "text", "x": x, "y": y, "text": s, "props": {
+        "fontSize": size, "fontWeight": weight, "fontFamily": fam, "fill": color}}
+    if w is not None:
+        n["width"] = w
+    if align:
+        n["props"]["textAlign"] = align
+    if ls is not None:
+        n["props"]["letterSpacing"] = ls
+    if lh is not None:
+        n["props"]["lineHeight"] = lh
+    if name:
+        n["name"] = name
+    return n
+
+
+def R(x, y, w, h, fill, r=0, name=None, stroke=None, sw=1):
+    p = {"fills": [fill]}
+    if r:
+        p["cornerRadius"] = r
+    if stroke:
+        p["strokes"] = [stroke]
+        p["strokeWeight"] = sw
+    n = {"type": "rectangle", "x": x, "y": y, "width": w, "height": h, "props": p}
+    if name:
+        n["name"] = name
+    return n
+
+
+def E(x, y, w, h, fill=None, stroke=None, sw=2, name=None, arc_start=None, arc_sweep=None):
+    p = {}
+    if fill:
+        p["fills"] = [fill]
+    else:
+        p["fill"] = "none"
+    if stroke:
+        p["strokes"] = [stroke]
+        p["strokeWeight"] = sw
+    if arc_start is not None:
+        p["arcStart"] = arc_start
+    if arc_sweep is not None:
+        p["arcSweep"] = arc_sweep
+    n = {"type": "ellipse", "x": x, "y": y, "width": w, "height": h, "props": p}
+    if name:
+        n["name"] = name
+    return n
+
+
+def V(x, y, path, bbox=None, scale=1.0, stroke=None, sw=2, fill=None, name=None, cap=None, touch_x=None, touch_y=None):
+    """Vector node. (x, y) is the TOP-LEFT of the path's bounding box.
+
+    FigCraft positions a vector layer at x/y + the path's own bbox min, and scales
+    the path to width/height. We therefore subtract the bbox min*scale and set the
+    size to bbox*scale so the rendered result lands exactly at (x, y) at 1:1.
+    """
+    if bbox is not None:
+        bx, by, bw, bh = bbox
+    else:
+        bx, by, bw, bh = 0, 0, 24, 24
+    px, py = x - bx * scale, y - by * scale
+    p = {"fill": fill if fill else "none"}
+    if stroke:
+        p["strokes"] = [stroke]
+        p["strokeWeight"] = sw
+    if cap:
+        p["strokeCap"] = cap
+    n = {"type": "vector", "x": px, "y": py, "width": max(bw * scale, 0.01),
+         "height": max(bh * scale, 0.01), "path": path, "props": p}
+    if name:
+        n["name"] = name
+    return n
+
+
+# ---------------- icons (24px design grid) ----------------
+
+def icon_plus(x, y, c, size=22):
+    k = size / 24
+    return [V(x + 5 * k, y + 5 * k, "M12 5 L12 19 M5 12 L19 12", (5, 5, 14, 14), k,
+              stroke=c, sw=2 * k, cap="round")]
+
+
+def icon_search(x, y, c, size=22):
+    k = size / 24
+    return [E(x + 2 * k, y + 2 * k, 13 * k, 13 * k, stroke=c, sw=2 * k),
+            V(x + 14.5 * k, y + 14.5 * k, "M14.5 14.5 L20 20", (14.5, 14.5, 5.5, 5.5), k,
+              stroke=c, sw=2 * k, cap="round")]
+
+
+def icon_back(x, y, c, size=24):
+    k = size / 24
+    return [V(x + 8 * k, y + 5 * k, "M15 5 L8 12 L15 19", (8, 5, 7, 14), k,
+              stroke=c, sw=2.2 * k, cap="round")]
+
+
+def icon_chevron(x, y, c, size=18):
+    k = size / 24
+    return [V(x + 9 * k, y + 5 * k, "M9 5 L16 12 L9 19", (9, 5, 7, 14), k,
+              stroke=c, sw=2 * k, cap="round")]
+
+
+def icon_copy_outline(x, y, c, size=24):
+    return [R(x + 8, y + 2, 12, 15, "#00000000", r=2, stroke=c, sw=1.8),
+            R(x + 4, y + 6, 12, 15, "#00000000", r=2, stroke=c, sw=1.8)]
+
+
+def icon_gear(x, y, c, size=24):
+    k = size / 24
+    path = ("M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06"
+            "a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09"
+            "A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83"
+            "l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09"
+            "A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0"
+            "l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09"
+            "a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83"
+            "l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09"
+            "a1.65 1.65 0 0 0-1.51 1z")
+    return [V(x + 1 * k, y + 1 * k, path, (1, 1, 22, 22), k, stroke=c, sw=1.6 * k),
+            E(x + 9 * k, y + 9 * k, 6 * k, 6 * k, stroke=c, sw=1.6 * k)]
+
+
+def icon_key(x, y, c, size=24):
+    k = size / 24
+    return [E(x + 1 * k, y + 1 * k, 13 * k, 13 * k, stroke=c, sw=2 * k),
+            V(x + 11 * k, y + 11 * k, "M11 11 L21 21 M15.5 15.5 L18.5 12.5 M18 18 L21 15",
+              (11, 11, 10, 10), k, stroke=c, sw=2 * k, cap="round")]
+
+
+def icon_qr(x, y, c, size=24):
+    return [R(x + 2, y + 2, 7, 7, c, r=1.5), R(x + 15, y + 2, 7, 7, c, r=1.5),
+            R(x + 2, y + 15, 7, 7, c, r=1.5), R(x + 15, y + 15, 3, 3, c, r=0.8),
+            R(x + 19, y + 19, 3, 3, c, r=0.8), R(x + 15, y + 19, 3, 3, c, r=0.8),
+            R(x + 19, y + 15, 3, 3, c, r=0.8)]
+
+
+def icon_pencil(x, y, c, size=24):
+    k = size / 24
+    return [V(x + 4 * k, y + 5 * k, "M4 20 L4.5 16.5 L16 5 L19 8 L7.5 19.5 Z M14 7 L17 10",
+              (4, 5, 15, 15), k, stroke=c, sw=2 * k, cap="round")]
+
+
+def icon_photo(x, y, c, size=24):
+    return [R(x + 2, y + 4, 20, 16, "#00000000", r=3, stroke=c, sw=2),
+            E(x + 6, y + 8, 4, 4, fill=c),
+            V(x + 3 * (size / 24), y + 12 * (size / 24), "M3 18 L9 12 L13 16 L16 13 L21 18",
+              (3, 12, 18, 6), size / 24, stroke=c, sw=2 * (size / 24), cap="round")]
+
+
+def icon_lock(x, y, c, size=24):
+    k = size / 24
+    return [R(x + 5 * k, y + 10 * k, 14 * k, 11 * k, c, r=3 * k),
+            arc_vec(x + 12 * k, y + 8 * k, 4 * k, 180, 180, c, 2.4 * k),
+            R(x + 8 * k - 1.2 * k, y + 8 * k, 2.4 * k, 3.4 * k, c),
+            R(x + 16 * k - 1.2 * k, y + 8 * k, 2.4 * k, 3.4 * k, c)]
+
+
+def arc_vec(cx, cy, r, start_deg, sweep_deg, color, sw, name=None):
+    """Draw a circular arc as a polyline vector (ellipse arcs close like a pie)."""
+    import math
+    n = max(8, int(abs(sweep_deg) / 2.5))
+    pts = []
+    for i in range(n + 1):
+        a = math.radians(start_deg + sweep_deg * i / n)
+        px = cx + r * math.cos(a)
+        py = cy + r * math.sin(a)
+        pts.append((px, py))
+    xs = [q[0] for q in pts]
+    ys = [q[1] for q in pts]
+    bx, by = min(xs), min(ys)
+    bw, bh = max(xs) - bx, max(ys) - by
+    d = f"M {pts[0][0]:.2f} {pts[0][1]:.2f} " + " ".join(f"L {px:.2f} {py:.2f}" for px, py in pts[1:])
+    node = {"type": "vector", "x": 0, "y": 0, "width": max(bw, 0.01), "height": max(bh, 0.01),
+            "path": d, "props": {"fill": "none", "strokes": [color], "strokeWeight": sw, "strokeCap": "round"}}
+    if name:
+        node["name"] = name
+    return node
+
+
+# ---------------- shared chrome ----------------
+
+def status_bar(p):
+    """Mock 状态栏：只画时间与极简指示，避免注意力。"""
+    return [T(20, 14, "9:41", 13, p["t1"], weight=FONT_SEMI)]
+
+
+def top_bar(p, title, back=False, right_icons=()):
+    out = []
+    if back:
+        out += icon_back(16, 50, p["t1"])
+        out.append(T(48, 50, title, 20, p["t1"], weight=FONT_SEMI))
+    else:
+        out.append(T(20, 46, title, 28, p["t1"], weight=FONT_BOLD))
+    for fn, x in right_icons:
+        out += fn(x, 54, p["t1"])
+    return out
+
+
+def tab_bar(p, active, dark=False):
+    y0 = H - 72
+    out = [R(0, y0, W, 72, p["tabbar"]), R(0, y0, W, 0.5, p["divider"]),
+           R(0, H - 16, W, 16, p["tabbar"])]
+    # tab 1: 验证码
+    c1 = p["brand"] if active == 0 else p["t3"]
+    out += icon_key(90 - 12, y0 + 8, c1, 24)
+    out.append(T(90 - 40, y0 + 36, "验证码", 11, c1, w=80, align="center"))
+    # tab 2: 设置
+    c2 = p["brand"] if active == 1 else p["t3"]
+    out += icon_gear(270 - 11, y0 + 7, c2, 22)
+    out.append(T(270 - 40, y0 + 36, "设置", 11, c2, w=80, align="center"))
+    return out
+
+
+def home_indicator(p):
+    return [R(120, H - 8, 120, 4, p["t1"], r=2)]
+
+
+def badge_tier(p, x, y):
+    out = [R(x, y, 46, 20, p["warn_tint"], r=10),
+           T(x, y + 2, "高敏", 11, p["warn"], weight=FONT_MED, w=46, align="center")]
+    return out
+
+
+def avatar(x, y, d, letter, color):
+    out = [E(x, y, d, d, fill=color),
+           T(x, y + d * 0.22, letter, d * 0.42, "#FFFFFF", weight=FONT_SEMI, w=d, align="center")]
+    return out
+
+
+def countdown_ring(p, x, y, d, remaining, total, warn=False):
+    c = p["warn"] if warn else p["brand"]
+    sweep = 360 * remaining / total
+    out = [E(x, y, d, d, stroke=p["track"], sw=2.5),
+           arc_vec(x + d / 2, y + d / 2, d / 2, -90, sweep, c, 2.5),
+           T(x, y + d * 0.24, str(remaining), d * 0.36, c, weight=FONT_SEMI, w=d, align="center")]
+    return out
+
+
+def account_card(p, y, issuer, account, code, remaining, letter, color, tier=False, warn=False):
+    x, w, h = 16, W - 32, 92
+    out = [R(x, y, w, h, p["surface"], r=18)]
+    out += avatar(x + 16, y + 24, 44, letter, color)
+    out.append(T(x + 72, y + 18, issuer, 17, p["t1"], weight=FONT_SEMI))
+    out.append(T(x + 72, y + 45, account, 13, p["t2"]))
+    if tier:
+        out += badge_tier(p, x + 72 + 8 + 6 * len(issuer), y + 20)
+    code_color = p["warn"] if warn else p["t1"]
+    out.append(T(x + 118, y + 28, code, 28, code_color, weight=FONT_SEMI, fam=MONO, w=156, align="right"))
+    out += countdown_ring(p, x + w - 42, y + 32, 26, remaining, 30, warn=warn)
+    return out
+
+
+# ---------------- screens ----------------
+
+def screen_gate(p):
+    ch = status_bar(p)
+    # lock glyph
+    ch += [E(W / 2 - 48, 196, 96, 96, fill=p["brand_tint"])]
+    ch += icon_lock(W / 2 - 28, 214, p["brand"], 56)
+    ch.append(T(0, 330, "AA 验证器", 26, p["t1"], weight=FONT_BOLD, w=W, align="center"))
+    ch.append(T(0, 374, "需要验证身份后才能查看验证码", 15, p["t2"], w=W, align="center"))
+    ch.append(R(40, 450, 280, 48, p["brand"], r=24))
+    ch.append(T(40, 463, "验证身份", 17, p["on_brand"], weight=FONT_SEMI, w=280, align="center"))
+    ch.append(T(0, 524, "重新检测认证方式", 14, p["brand"], w=W, align="center"))
+    ch.append(T(30, 690, "PIN 始终可用；人脸仅在设备支持支付级（ATL4）时提供。",
+                12, p["t3"], w=300, align="center", lh=18))
+    return ch
+
+
+def screen_vault(p, dark=False):
+    ch = status_bar(p)
+    ch += top_bar(p, "验证码", right_icons=[(icon_search, 272), (icon_plus, 316)])
+    y = 104
+    cards = [
+        ("GitHub", "me@x.com", "123 456", 24, "G", "#24292F", False, False),
+        ("AWS", "root@corp", "654 321", 4, "A", "#ED6F21", True, True),
+        ("Google", "alice@gmail.com", "891 042", 18, "G", "#1A73E8", False, False),
+        ("Steam", "steamuser_01", "512 930", 11, "S", "#1B2838", False, False),
+        ("Apple", "alice@icloud.com", "904 776", 8, "A", "#333333", False, False),
+    ]
+    for c in cards:
+        ch += account_card(p, y, *c)
+        y += 102
+    ch += tab_bar(p, 0) + home_indicator(p)
+    return ch
+
+
+def screen_empty(p):
+    ch = status_bar(p)
+    ch += top_bar(p, "验证码", right_icons=[(icon_search, 272), (icon_plus, 316)])
+    ch += [E(W / 2 - 44, 210, 88, 88, fill=p["brand_tint"])]
+    ch += icon_key(W / 2 - 20, 234, p["brand"], 40)
+    ch.append(T(0, 330, "还没有验证码", 18, p["t1"], weight=FONT_SEMI, w=W, align="center"))
+    ch.append(T(30, 362, "扫一扫 otpauth:// 二维码，或手动输入密钥", 13, p["t2"], w=300, align="center"))
+    ch.append(R(80, 410, 200, 44, p["brand"], r=22))
+    ch.append(T(80, 421, "扫码添加", 15, p["on_brand"], weight=FONT_SEMI, w=200, align="center"))
+    ch.append(T(0, 470, "手动输入密钥", 14, p["brand"], w=W, align="center"))
+    ch += tab_bar(p, 0) + home_indicator(p)
+    return ch
+
+
+def screen_detail(p):
+    ch = status_bar(p)
+    ch += icon_back(16, 50, p["t1"])
+    ch.append(T(48, 50, "GitHub", 20, p["t1"], weight=FONT_SEMI))
+    ch += icon_copy_outline(312, 50, p["t1"])
+    # big ring with remaining seconds
+    ch += [E(W / 2 - 70, 128, 140, 140, stroke=p["track"], sw=9),
+           arc_vec(W / 2, 198, 70, -90, 360 * 24 / 30, p["brand"], 9)]
+    ch.append(T(0, 175, "24", 40, p["brand"], weight=FONT_BOLD, fam=SANS, w=W, align="center"))
+    ch.append(T(0, 222, "秒", 12, p["t2"], w=W, align="center"))
+    ch.append(T(0, 288, "me@x.com", 14, p["t2"], w=W, align="center"))
+    ch.append(T(0, 318, "123 456", 54, p["t1"], weight=FONT_SEMI, fam=MONO, w=W, align="center"))
+    ch.append(T(0, 388, "点击复制验证码", 12, p["t3"], w=W, align="center"))
+    # info card
+    cy = 440
+    ch.append(R(16, cy, W - 32, 172, p["surface"], r=18))
+    rows = [("算法", "SHA1"), ("位数", "6"), ("周期", "30 秒")]
+    yy = cy + 18
+    for k, v in rows:
+        ch.append(T(32, yy, k, 14, p["t2"]))
+        ch.append(T(200, yy, v, 14, p["t1"], w=128, align="right"))
+        yy += 38
+        ch.append(R(32, yy - 10, W - 64, 0.5, p["divider"]))
+    ch.append(T(32, yy + 2, "高敏（二级加密）", 14, p["t2"]))
+    # switch off
+    ch.append(R(W - 32 - 46, yy - 2, 44, 26, p["divider"], r=13))
+    ch.append(E(W - 32 - 24, yy + 2, 22, 22, fill=p["surface"]))
+    # danger button
+    ch.append(R(16, cy + 196, W - 32, 48, p["surface"], r=18))
+    ch.append(T(0, cy + 208, "删除条目", 15, p["danger"], w=W, align="center"))
+    return ch
+
+
+def screen_add(p):
+    ch = status_bar(p)
+    ch += icon_back(16, 50, p["t1"])
+    ch.append(T(48, 50, "添加验证码", 20, p["t1"], weight=FONT_SEMI))
+    ch.append(T(20, 104, "选择一种方式添加你的 TOTP 账户", 13, p["t2"]))
+    cards = [
+        ("扫描二维码", "扫描 otpauth:// 二维码", icon_qr, 100),
+        ("手动输入密钥", "输入 Base32 密钥与账号信息", icon_pencil, 214),
+        ("从相册选择", "识别图片中的二维码", icon_photo, 328),
+    ]
+    for title, sub, icon, y in cards:
+        ch.append(R(16, y, W - 32, 96 if title != "从相册选择" else 80, p["surface"], r=18))
+        ch.append(E(32, y + 24, 44, 44, fill=p["brand_tint"]))
+        ch += icon(44, y + 36, p["brand"], 20)
+        ch.append(T(90, y + 24, title, 17, p["t1"], weight=FONT_SEMI))
+        ch.append(T(90, y + 50, sub, 13, p["t2"]))
+        ch += icon_chevron(W - 40, y + 36, p["t3"], 18)
+    return ch
+
+
+def input_field(p, y, label, placeholder, value_color=None, mono=False, value=None):
+    out = [T(20, y, label, 13, p["t2"])]
+    out.append(R(16, y + 22, W - 32, 48, p["surface"], r=12))
+    out.append(T(28, y + 35, value if value else placeholder, 15,
+                 p["t1"] if value else p["t3"], fam=MONO if mono else SANS))
+    return out
+
+
+def screen_manual(p):
+    ch = status_bar(p)
+    ch += icon_back(16, 50, p["t1"])
+    ch.append(T(48, 50, "手动输入密钥", 20, p["t1"], weight=FONT_SEMI))
+    ch += input_field(p, 112, "发行方", "如 GitHub", value="GitHub")
+    ch += input_field(p, 194, "账号", "如 me@example.com", value="me@x.com")
+    ch += input_field(p, 276, "密钥（Base32）", "如 JBSWY3DPEHPK3PXP", mono=True, value="JBSWY3DPEHPK3PXP")
+    # advanced section
+    ch.append(R(16, 372, W - 32, 16, p["bg"]))
+    ch.append(T(20, 372, "高级", 13, p["t2"]))
+    ch += icon_chevron(300, 374, p["t2"], 16)
+    # algorithm segmented
+    ch.append(T(20, 406, "算法", 13, p["t2"]))
+    sx, sy, sw2 = 16, 430, W - 32
+    ch.append(R(sx, sy, sw2, 40, p["surface2"], r=12))
+    ch.append(R(sx + 4, sy + 4, (sw2 - 8) / 3, 32, p["surface"], r=9))
+    for i, lab in enumerate(["SHA1", "SHA256", "SHA512"]):
+        ch.append(T(sx + i * (sw2 - 8) / 3, sy + 11, lab, 14, p["t1"] if i == 0 else p["t3"],
+                    weight=FONT_SEMI if i == 0 else FONT_REG, w=(sw2 - 8) / 3, align="center"))
+    # digits segmented
+    ch.append(T(20, 490, "位数", 13, p["t2"]))
+    sy = 514
+    ch.append(R(sx, sy, sw2, 40, p["surface2"], r=12))
+    ch.append(R(sx + 4, sy + 4, (sw2 - 8) / 3, 32, p["surface"], r=9))
+    for i, lab in enumerate(["6", "7", "8"]):
+        ch.append(T(sx + i * (sw2 - 8) / 3, sy + 11, lab, 14, p["t1"] if i == 0 else p["t3"],
+                    weight=FONT_SEMI if i == 0 else FONT_REG, w=(sw2 - 8) / 3, align="center"))
+    # period
+    ch.append(T(20, 574, "周期（秒）", 13, p["t2"]))
+    ch.append(R(16, 598, W - 32, 48, p["surface"], r=12))
+    ch.append(T(28, 611, "30", 15, p["t1"], fam=MONO))
+    # note
+    ch.append(T(20, 664, "密钥只保存在本机加密存储，不会上传明文。", 12, p["t3"]))
+    # primary
+    ch.append(R(16, 724, W - 32, 48, p["brand"], r=24))
+    ch.append(T(16, 737, "添加", 16, p["on_brand"], weight=FONT_SEMI, w=W - 32, align="center"))
+    return ch
+
+
+def screen_settings(p):
+    ch = status_bar(p)
+    ch += top_bar(p, "设置")
+    # account / backup group
+    y = 110
+    ch.append(R(16, y, W - 32, 3 * 56, p["surface"], r=18))
+    rows = [("华为账号", "未绑定"), ("备份与恢复", "上次成功：12-18 21:30"), ("本地导出 / 导入", "")]
+    for i, (k, v) in enumerate(rows):
+        ry = y + i * 56
+        ch.append(T(32, ry + 19, k, 15, p["t1"]))
+        if v:
+            ch.append(T(120, ry + 21, v, 12, p["t2"], w=180, align="right"))
+        ch += icon_chevron(324, ry + 20, p["t3"], 16)
+        if i < 2:
+            ch.append(R(32, ry + 56, W - 64, 0.5, p["divider"]))
+    # L2 row
+    y = 306
+    ch.append(T(20, y - 22, "安全", 12, p["t3"]))
+    ch.append(R(16, y, W - 32, 2 * 56, p["surface"], r=18))
+    rows2 = [("隐私口令（L2）", "未设置"), ("免重复认证", "关闭")]
+    for i, (k, v) in enumerate(rows2):
+        ry = y + i * 56
+        ch.append(T(32, ry + 19, k, 15, p["t1"]))
+        ch.append(T(120, ry + 21, v, 12, p["t2"], w=180, align="right"))
+        ch += icon_chevron(324, ry + 20, p["t3"], 16)
+        if i == 0:
+            ch.append(R(32, ry + 56, W - 64, 0.5, p["divider"]))
+    # about
+    y = 458
+    ch.append(T(20, y - 22, "其他", 12, p["t3"]))
+    ch.append(R(16, y, W - 32, 2 * 56, p["surface"], r=18))
+    rows3 = [("关于验证器", "1.0.0 (1)"), ("隐私政策", "")]
+    for i, (k, v) in enumerate(rows3):
+        ry = y + i * 56
+        ch.append(T(32, ry + 19, k, 15, p["t1"]))
+        if v:
+            ch.append(T(120, ry + 21, v, 12, p["t2"], w=180, align="right"))
+        ch += icon_chevron(324, ry + 20, p["t3"], 16)
+        if i == 0:
+            ch.append(R(32, ry + 56, W - 64, 0.5, p["divider"]))
+    ch += tab_bar(p, 1) + home_indicator(p)
+    return ch
+
+
+def screen_l2_setup(p):
+    ch = status_bar(p)
+    ch += icon_back(16, 50, p["t1"])
+    ch.append(T(48, 50, "设置隐私口令", 20, p["t1"], weight=FONT_SEMI))
+    ch.append(T(20, 108, "启用后，标记为高敏的条目将用你设置的口令再加密一层；服务端无法解密。",
+                13, p["t2"], w=W - 40, lh=20))
+    ch += input_field(p, 178, "口令", "至少 10 个字符")
+    ch += input_field(p, 264, "确认口令", "再次输入口令")
+    ch.append(T(20, 344, "建议至少 10 个字符", 12, p["t3"]))
+    # checkbox
+    ch.append(R(20, 396, 20, 20, "#00000000", r=5, stroke=p["t3"], sw=1.6))
+    ch.append(T(50, 394, "我已知晓：忘记口令只能通过恢复码找回，两者都遗失将无法恢复高敏条目。",
+                12, p["t2"], w=W - 72, lh=18))
+    ch.append(R(16, 724, W - 32, 48, p["brand"], r=24))
+    ch.append(T(16, 737, "下一步", 16, p["on_brand"], weight=FONT_SEMI, w=W - 32, align="center"))
+    return ch
+
+
+def screen_recovery(p):
+    ch = status_bar(p)
+    ch += icon_back(16, 50, p["t1"])
+    ch.append(T(48, 50, "恢复码 · 仅显示这一次", 20, p["t1"], weight=FONT_SEMI))
+    ch.append(T(20, 104, "请抄下并离线保存；遗失后高敏条目不可恢复。", 13, p["t2"], w=W - 40, lh=20))
+    ch.append(R(24, 160, W - 48, 148, p["surface"], r=18))
+    ch.append(T(24, 196, "3F2A 9C1B 77E0 45D8", 21, p["t1"], fam=MONO, weight=FONT_SEMI, w=W - 48, align="center", ls=1))
+    ch.append(T(24, 236, "B1C4 0A99 F3D2 6E71", 21, p["t1"], fam=MONO, weight=FONT_SEMI, w=W - 48, align="center", ls=1))
+    ch.append(T(0, 334, "复制恢复码", 14, p["brand"], w=W, align="center"))
+    ch.append(R(20, 392, 20, 20, "#00000000", r=5, stroke=p["t3"], sw=1.6))
+    ch.append(T(50, 394, "我已抄写并妥善保存", 14, p["t1"]))
+    ch.append(R(16, 724, W - 32, 48, p["brand"], r=24))
+    ch.append(T(16, 737, "下一步", 16, p["on_brand"], weight=FONT_SEMI, w=W - 32, align="center"))
+    return ch
+
+
+def screen_backup(p):
+    ch = status_bar(p)
+    ch += icon_back(16, 50, p["t1"])
+    ch.append(T(48, 50, "备份与恢复", 20, p["t1"], weight=FONT_SEMI))
+    y = 104
+    ch.append(T(20, y, "华为账号", 12, p["t3"]))
+    ch.append(R(16, y + 22, W - 32, 120, p["surface"], r=18))
+    ch.append(T(32, y + 40, "使用华为账号备份，无需额外口令", 14, p["t1"]))
+    ch.append(T(32, y + 64, "云端文件为密文；服务端托管密钥，可解密。", 12, p["t2"]))
+    ch.append(R(32, y + 92, W - 64, 36, p["brand"], r=18))
+    ch.append(T(32, y + 101, "绑定华为账号", 14, p["on_brand"], weight=FONT_SEMI, w=W - 64, align="center"))
+    y = 262
+    ch.append(T(20, y, "云备份", 12, p["t3"]))
+    ch.append(R(16, y + 22, W - 32, 148, p["surface"], r=18))
+    ch.append(T(32, y + 40, "上次备份：尚未备份", 14, p["t1"]))
+    ch.append(T(32, y + 62, "备份包含全部 TOTP 条目（L1）。", 12, p["t2"]))
+    ch.append(R(32, y + 92, W - 64, 36, p["surface2"], r=18))
+    ch.append(T(32, y + 101, "立即备份", 14, p["t1"], weight=FONT_SEMI, w=W - 64, align="center"))
+    y = 444
+    ch.append(T(20, y, "高敏条目备份（L2）", 12, p["t3"]))
+    ch.append(R(16, y + 22, W - 32, 120, p["surface"], r=18))
+    ch.append(T(32, y + 40, "需要隐私口令，服务端无法解密", 14, p["t1"]))
+    ch.append(T(32, y + 62, "目前有 1 个高敏条目。", 12, p["t2"]))
+    ch.append(R(32, y + 80, W - 64, 36, p["surface2"], r=18))
+    ch.append(T(32, y + 89, "立即备份（需口令）", 14, p["t1"], weight=FONT_SEMI, w=W - 64, align="center"))
+    return ch
+
+
+def screen_sheet(p):
+    """Detail 上叠加的'输入隐私口令'半模态（画成带遮罩的整屏示意）。"""
+    base = screen_detail(p)
+    # scrim
+    out = base + [R(0, 0, W, H, "#00000059")]
+    sy = 430
+    out.append(R(0, sy, W, H - sy, p["surface"], r=28))
+    out.append(R(W / 2 - 20, sy + 10, 40, 4, p["divider"], r=2))
+    out.append(T(20, sy + 36, "输入隐私口令", 18, p["t1"], weight=FONT_SEMI))
+    out.append(R(16, sy + 82, W - 32, 48, p["surface2"], r=12))
+    out.append(T(28, sy + 95, "••••••••••", 15, p["t1"], fam=MONO))
+    out.append(T(0, sy + 146, "口令错误", 12, p["danger"], w=W - 16, align="right"))
+    out.append(R(16, sy + 186, W - 32, 48, p["brand"], r=24))
+    out.append(T(16, sy + 199, "解锁", 16, p["on_brand"], weight=FONT_SEMI, w=W - 32, align="center"))
+    out.append(T(0, sy + 254, "使用恢复码解锁", 14, p["brand"], w=W, align="center"))
+    return out
+
+
+SCREENS = [
+    ("01_Gate", lambda p: screen_gate(p), LIGHT),
+    ("02_Vault", lambda p: screen_vault(p), LIGHT),
+    ("03_Vault_Empty", lambda p: screen_empty(p), LIGHT),
+    ("04_Detail", lambda p: screen_detail(p), LIGHT),
+    ("05_Add", lambda p: screen_add(p), LIGHT),
+    ("06_ManualAdd", lambda p: screen_manual(p), LIGHT),
+    ("07_Settings", lambda p: screen_settings(p), LIGHT),
+    ("08_L2_Setup", lambda p: screen_l2_setup(p), LIGHT),
+    ("09_RecoveryCode", lambda p: screen_recovery(p), LIGHT),
+    ("10_Backup", lambda p: screen_backup(p), LIGHT),
+    ("11_Vault_Dark", lambda p: screen_vault(p), DARK),
+    ("12_PassphraseSheet", lambda p: screen_sheet(p), LIGHT),
+]
+
+
+def main():
+    cmds = []
+    x = 0
+    for name, fn, pal in SCREENS:
+        ch = fn(pal)
+        cmds.append({"command": "node.create", "params": {
+            "type": "frame", "name": name, "x": x, "y": 0, "width": W, "height": H,
+            "props": {"fills": [pal["bg"]]}, "children": ch}})
+        x += W + 60
+    out = ROOT / "scripts" / "screens.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(cmds, ensure_ascii=False), encoding="utf-8")
+    print("wrote", out, len(cmds), "frames")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,59 @@
+# UI 设计稿 v0.1（FigCraft）
+
+锚点：主界面沿用微软验证器（Microsoft Authenticator）的卡片列表骨架，配色/圆角/字重按本项目 token（鸿蒙蓝 #0A59F7）调整。
+
+## 文件
+
+| 路径 | 说明 |
+|---|---|
+| `figcraft/AA-Authenticator-v0.1.figcraft` | 设计源文件（12 个画板，可用 FigCraft 桌面端打开继续编辑） |
+| `scripts/screens.json` | FigCraft 命令脚本（由 `build_ui.py` 生成） |
+| `build_ui.py` | 生成器：改布局/文案后重跑即可 |
+| `exports/*.png` | 每个画板一张 360×800 渲染图 |
+| `exports/00_Overview.png` | 全部 12 个画板横排总览（4980×800） |
+
+## 画板
+
+| 画板 | 页面 |
+|---|---|
+| 01_Gate | 门控锁屏（系统认证入口） |
+| 02_Vault | 验证码列表（主界面） |
+| 03_Vault_Empty | 空态 |
+| 04_Detail | 条目详情（大码 + 倒计时环 + 属性） |
+| 05_Add | 添加入口（扫码 / 手动 / 相册） |
+| 06_ManualAdd | 手动输入密钥（高级项展开） |
+| 07_Settings | 设置（Tab 1） |
+| 08_L2_Setup | 设置隐私口令（L2） |
+| 09_RecoveryCode | 恢复码（仅显示一次） |
+| 10_Backup | 备份与恢复（L1 / L2） |
+| 11_Vault_Dark | 主界面深色 |
+| 12_PassphraseSheet | 口令输入半模态（叠加在详情上） |
+
+## 重新生成
+
+```bash
+python3 design/build_ui.py
+flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
+  run design/scripts/screens.json --out design/figcraft/AA-Authenticator-v0.1.figcraft
+flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
+  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/AA-Authenticator-v0.1.figcraft
+```
+
+## 设计 token（本稿采用）
+
+| token | 浅色 | 深色 |
+|---|---|---|
+| bg | #F1F3F5 | #000000 |
+| surface | #FFFFFF | #1C1C1E |
+| surface2 | #F5F6F7 | #2A2A2C |
+| text1 | #182431 | #E6E8EB |
+| text2 | #5E6670 | #A3A9B3 |
+| text3 | #8A9099 | #7A8088 |
+| brand | #0A59F7 | #317AF7 |
+| brand_tint | #E7F0FF | #162741 |
+| warning | #ED6F21 | #FF9F5A |
+| danger | #E84026 | #FF6B5B |
+| divider | #E5E7EA | #33353A |
+
+排版：标题 28/700，卡片发行方 17/600，账号 13，码 28（列表）/54（详情）等宽数字，倒计时环 26（列表）/140（详情）。
+圆角：卡片 18，输入框/分段 12，按钮胶囊。
