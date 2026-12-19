@@ -80,6 +80,7 @@ struct Index {
   private backup: BackupController | null = null;
   private graceTimer: number = -1;
   private pendingLockAt: number = 0;
+  private batchSeen: Map<number, number[]> = new Map();
   private timer: number = -1;
 
   aboutToAppear(): void {
@@ -448,6 +449,11 @@ struct Index {
     try {
       if (text.startsWith('otpauth-migration://')) {
         const dec = parseMigrationUri(text);
+        const seen = this.batchSeen.get(dec.batchId);
+        if (seen !== undefined && seen.indexOf(dec.batchIndex) >= 0) {
+          promptAction.showToast({ message: '该二维码已导入' });
+          return;
+        }
         if (dec.items.length === 0) {
           promptAction.showToast({ message: '没有可导入的条目' });
           return;
@@ -458,9 +464,18 @@ struct Index {
         }
         AlertDialog.show({
           title: '导入转移账户',
-          message: '扫描到 ' + dec.items.length.toString() + ' 个条目' + skipText + '，是否导入？',
+          message: '第 ' + (dec.batchIndex + 1).toString() + ' / ' + dec.batchSize.toString() + ' 个二维码 · 扫描到 ' + dec.items.length.toString() + ' 个条目' + skipText + '，是否导入？',
           primaryButton: { value: '取消', action: () => {} },
-          secondaryButton: { value: '导入', action: () => { this.importMigration(dec.items); } },
+          secondaryButton: {
+            value: '导入',
+            action: () => {
+              let arr = this.batchSeen.get(dec.batchId);
+              if (arr === undefined) { arr = []; }
+              arr.push(dec.batchIndex);
+              this.batchSeen.set(dec.batchId, arr);
+              this.importMigration(dec.items);
+            },
+          },
         });
       } else if (text.startsWith('otpauth://')) {
         const p = parseOtpAuthUri(text);
@@ -627,6 +642,7 @@ struct Index {
     this.transferUris = [];
     this.transferIdx = 0;
     this.singleUri = '';
+    this.batchSeen.clear();
     this.l2Recovery = '';
     this.l2Pass = '';
     this.l2Pass2 = '';
