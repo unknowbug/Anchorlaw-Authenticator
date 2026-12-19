@@ -1029,55 +1029,78 @@ struct Index {
   addView() {
     Column() {
       Row() {
-        Button('‹ 返回').backgroundColor(Color.Transparent).fontColor('#182431')
+        Image($r('app.media.ic_back')).width(24).height(24)
           .onClick(() => { this.page = 'vault'; })
         Text('手动输入密钥').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 })
-      }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
+      }.width('100%').padding({ left: 16, right: 16, top: 10, bottom: 6 }).height(56).alignItems(VerticalAlign.Center)
 
-      Row() {
-        Button('扫描二维码').layoutWeight(1).height(44).enabled(!this.superPrivacyOn)
-          .onClick(() => { this.scanQr(); })
-        Button('从相册选择').layoutWeight(1).height(44).margin({ left: 8 })
-          .onClick(() => { this.pickAlbumQr(); })
-      }.width('92%').margin({ top: 8 })
-      if (this.superPrivacyOn) {
-        Text('超级隐私模式已开启：相机不可用，无法扫描二维码添加 2FA 条目；可手动输入。')
-          .fontSize(12).fontColor('#ED6F21').padding({ left: 16, right: 16, top: 8 })
-      }
-      Column() {
-        Text('发行方').fontSize(13).fontColor('#5E6670').width('100%')
-        TextInput({ placeholder: '如 GitHub', text: $$this.fIssuer })
-          .onChange((v: string) => { this.fIssuer = v; })
-          .width('100%').height(48).margin({ top: 6 })
-        Text('账号').fontSize(13).fontColor('#5E6670').width('100%').margin({ top: 16 })
-        TextInput({ placeholder: '如 me@example.com', text: $$this.fAccount })
-          .onChange((v: string) => { this.fAccount = v; })
-          .width('100%').height(48).margin({ top: 6 })
-        Text('密钥（Base32）').fontSize(13).fontColor('#5E6670').width('100%').margin({ top: 16 })
-        TextInput({ placeholder: '如 JBSWY3DPEHPK3PXP', text: $$this.fSecret })
-          .onChange((v: string) => { this.fSecret = v; })
-          .width('100%').height(48).margin({ top: 6 })
-        if (this.formError.length > 0) {
-          Text(this.formError).fontSize(12).fontColor('#E84026').width('100%').margin({ top: 8 })
-        }
-        Row() {
-          Button('算法: ' + this.fAlgorithm).fontSize(12).height(32)
-            .onClick(() => {
-              const seq: OtpAlgorithm[] = ['SHA1', 'SHA256', 'SHA512'];
-              const i = seq.indexOf(this.fAlgorithm);
-              this.fAlgorithm = seq[(i + 1) % seq.length];
-            })
-          Button('位数: ' + this.fDigits.toString()).fontSize(12).height(32).margin({ left: 8 })
-            .onClick(() => { this.fDigits = this.fDigits === 6 ? 8 : 6; })
-        }.width('100%').margin({ top: 16 })
-        Text('周期（秒，15–120）').fontSize(12).fontColor('#8A9099').width('100%').margin({ top: 8 })
-        TextInput({ placeholder: '30', text: $$this.fPeriod })
-          .type(InputType.Number).onChange((v: string) => { this.fPeriod = v; })
-          .width('100%').height(44).margin({ top: 4 })
-      }.width('100%').padding({ left: 16, right: 16 })
+      Scroll() {
+        Column() {
+          Text('发行方').fontSize(13).fontColor('#5E6670').width('100%')
+          TextInput({ placeholder: '如 GitHub', text: $$this.fIssuer })
+            .onChange((v: string) => { this.fIssuer = v; })
+            .width('100%').height(44).margin({ top: 6 }).backgroundColor('#FFFFFF').borderRadius(12)
+          Text('账号').fontSize(13).fontColor('#5E6670').width('100%').margin({ top: 14 })
+          TextInput({ placeholder: '如 me@example.com', text: $$this.fAccount })
+            .onChange((v: string) => { this.fAccount = v; })
+            .width('100%').height(44).margin({ top: 6 }).backgroundColor('#FFFFFF').borderRadius(12)
+          Text('密钥（Base32）').fontSize(13).fontColor('#5E6670').width('100%').margin({ top: 14 })
+          TextInput({ placeholder: '如 JBSWY3DPEHPK3PXP', text: $$this.fSecret })
+            .onChange((v: string) => { this.fSecret = v; })
+            .width('100%').height(44).margin({ top: 6 }).backgroundColor('#FFFFFF').borderRadius(12).fontFamily('monospace')
+          if (this.formError.length > 0) {
+            Text(this.formError).fontSize(12).fontColor('#E84026').width('100%').margin({ top: 8 })
+          }
 
-      Blank()
-      Button('添加').width('100%').height(48).margin({ bottom: 24 })
+          Row() {
+            Text('高级').fontSize(14).fontColor('#5E6670')
+            Blank()
+            Image($r('app.media.ic_chevron')).width(16).height(16)
+          }.width('100%').margin({ top: 16 }).height(28).alignItems(VerticalAlign.Center)
+
+          Text('算法').fontSize(13).fontColor('#5E6670').width('100%').margin({ top: 8 })
+          Row() {
+            Button('SHA1').layoutWeight(1).height(32).fontSize(14).borderRadius(16)
+              .backgroundColor(this.fAlgorithm === 'SHA1' ? '#FFFFFF' : Color.Transparent)
+              .fontColor(this.fAlgorithm === 'SHA1' ? '#182431' : '#8A9099')
+              .fontWeight(this.fAlgorithm === 'SHA1' ? FontWeight.Bold : FontWeight.Normal)
+              .onClick(() => { this.fAlgorithm = 'SHA1'; })
+            Button('SHA256').layoutWeight(1).height(32).fontSize(14).borderRadius(16)
+              .backgroundColor(this.fAlgorithm === 'SHA256' ? '#FFFFFF' : Color.Transparent)
+              .fontColor(this.fAlgorithm === 'SHA256' ? '#182431' : '#8A9099')
+              .fontWeight(this.fAlgorithm === 'SHA256' ? FontWeight.Bold : FontWeight.Normal)
+              .onClick(() => { this.fAlgorithm = 'SHA256'; })
+            Button('SHA512').layoutWeight(1).height(32).fontSize(14).borderRadius(16)
+              .backgroundColor(this.fAlgorithm === 'SHA512' ? '#FFFFFF' : Color.Transparent)
+              .fontColor(this.fAlgorithm === 'SHA512' ? '#182431' : '#8A9099')
+              .fontWeight(this.fAlgorithm === 'SHA512' ? FontWeight.Bold : FontWeight.Normal)
+              .onClick(() => { this.fAlgorithm = 'SHA512'; })
+          }.width('100%').margin({ top: 6 }).padding(2).backgroundColor('#F0F2F5').borderRadius(18)
+
+          Text('位数').fontSize(13).fontColor('#5E6670').width('100%').margin({ top: 12 })
+          Row() {
+            Button('6').layoutWeight(1).height(32).fontSize(14).borderRadius(16)
+              .backgroundColor(this.fDigits === 6 ? '#FFFFFF' : Color.Transparent)
+              .fontColor(this.fDigits === 6 ? '#182431' : '#8A9099')
+              .fontWeight(this.fDigits === 6 ? FontWeight.Bold : FontWeight.Normal)
+              .onClick(() => { this.fDigits = 6; })
+            Button('8').layoutWeight(1).height(32).fontSize(14).borderRadius(16)
+              .backgroundColor(this.fDigits === 8 ? '#FFFFFF' : Color.Transparent)
+              .fontColor(this.fDigits === 8 ? '#182431' : '#8A9099')
+              .fontWeight(this.fDigits === 8 ? FontWeight.Bold : FontWeight.Normal)
+              .onClick(() => { this.fDigits = 8; })
+          }.width('100%').margin({ top: 6 }).padding(2).backgroundColor('#F0F2F5').borderRadius(18)
+
+          Text('周期（秒）').fontSize(13).fontColor('#5E6670').width('100%').margin({ top: 12 })
+          TextInput({ placeholder: '30', text: $$this.fPeriod })
+            .type(InputType.Number).onChange((v: string) => { this.fPeriod = v; })
+            .width('100%').height(44).margin({ top: 6 }).backgroundColor('#FFFFFF').borderRadius(12)
+
+          Text('密钥只保存在本机加密存储，不会上传明文。').fontSize(12).fontColor('#8A9099').width('100%').margin({ top: 14 })
+        }.width('100%').padding({ left: 16, right: 16 })
+      }.layoutWeight(1)
+
+      Button('添加').width('92%').height(48).borderRadius(24).fontSize(17).fontWeight(FontWeight.Medium).margin({ bottom: 16 })
         .onClick(() => { this.addItem(); })
     }
     .width('100%').height('100%').backgroundColor('#F1F3F5')
@@ -1153,7 +1176,7 @@ struct Index {
   otpQrView() {
     Column() {
       Row() {
-        Button('‹ 返回').backgroundColor(Color.Transparent).fontColor('#182431')
+        Image($r('app.media.ic_back')).width(24).height(24)
           .onClick(() => { this.singleUri = ''; this.page = 'detail'; })
         Text('单条二维码').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 })
       }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
@@ -1261,7 +1284,7 @@ struct Index {
   backupView() {
     Column() {
       Row() {
-        Button('‹ 返回').backgroundColor(Color.Transparent).fontColor('#182431')
+        Image($r('app.media.ic_back')).width(24).height(24)
           .onClick(() => { this.page = 'settings'; })
         Text('备份与恢复').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 })
       }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
@@ -1492,7 +1515,7 @@ struct Index {
   aboutView() {
     Column() {
       Row() {
-        Button('‹ 返回').backgroundColor(Color.Transparent).fontColor('#182431')
+        Image($r('app.media.ic_back')).width(24).height(24)
           .onClick(() => { this.page = 'settings'; })
         Text('关于与隐私政策').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 })
       }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
@@ -1519,7 +1542,7 @@ struct Index {
   l2View() {
     Column() {
       Row() {
-        Button('‹ 返回').backgroundColor(Color.Transparent).fontColor('#182431')
+        Image($r('app.media.ic_back')).width(24).height(24)
           .onClick(() => {
             if (this.l2Recovery.length > 0) {
               this.ackRecovery(true);
@@ -1596,7 +1619,7 @@ struct Index {
   transferView() {
     Column() {
       Row() {
-        Button('‹ 返回').backgroundColor(Color.Transparent).fontColor('#182431')
+        Image($r('app.media.ic_back')).width(24).height(24)
           .onClick(() => { this.page = 'settings'; this.transferUris = []; })
         Text('转移账户').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 })
       }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
