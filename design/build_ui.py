@@ -406,21 +406,21 @@ def screen_detail(p, tier_on=False):
 
 
 def screen_tier_dialog(p):
-    """详情页开启「高敏（二级加密）」时的不可逆提醒窗。"""
+    """详情页开启「高敏（二级加密）」时的提醒窗：备份恢复时口令遗失则无法恢复该条。"""
     ch = screen_detail(p, tier_on=True)
     ch.append(R(0, 0, W, H, "#0000008C"))
-    dx, dy, dw, dh = 28, 246, 304, 244
+    dx, dy, dw, dh = 28, 226, 304, 304
     ch.append(R(dx, dy, dw, dh, p["surface"], r=20))
     ch.append(T(dx + 24, dy + 24, "开启高敏（二级加密）？", 17, p["t1"], weight=FONT_SEMI))
     ch.append(T(dx + 24, dy + 62,
-                "开启后，该条目的密钥会用隐私口令再加密一层。\n"
-                "隐私口令一旦遗失将无法解密；\n"
-                "若同时遗失恢复码，数据将永久无法恢复。",
+                "开启后，该条目会用隐私口令再加密一层，并随备份保存。\n"
+                "恢复备份时，如果隐私口令遗失，将无法恢复该条 2FA 数据。\n"
+                "恢复码可代替口令；恢复码也遗失则永久无法恢复。",
                 13, p["t2"], w=dw - 48, lh=21))
-    ch.append(R(dx + 24, dy + 160, dw - 48, 0.5, p["divider"]))
-    ch.append(R(dx + dw / 2, dy + 174, 0.5, 42, p["divider"]))
-    ch.append(T(dx, dy + 186, "取消", 16, p["t2"], w=dw / 2, align="center"))
-    ch.append(T(dx + dw / 2, dy + 186, "开启", 16, p["brand"], weight=FONT_SEMI, w=dw / 2, align="center"))
+    ch.append(R(dx + 24, dy + 216, dw - 48, 0.5, p["divider"]))
+    ch.append(R(dx + dw / 2, dy + 230, 0.5, 42, p["divider"]))
+    ch.append(T(dx, dy + 242, "取消", 16, p["t2"], w=dw / 2, align="center"))
+    ch.append(T(dx + dw / 2, dy + 242, "开启", 16, p["brand"], weight=FONT_SEMI, w=dw / 2, align="center"))
     return ch
 
 
@@ -546,7 +546,7 @@ def screen_l2_setup(p):
     ch.append(T(20, 344, "建议至少 10 个字符", 12, p["t3"]))
     # checkbox
     ch.append(R(20, 396, 20, 20, "#00000000", r=5, stroke=p["t3"], sw=1.6))
-    ch.append(T(50, 394, "我已知晓：忘记口令只能通过恢复码找回，两者都遗失将无法恢复高敏条目。",
+    ch.append(T(50, 394, "我已知晓：恢复备份时，隐私口令遗失将无法恢复高敏条目；恢复码可代替口令，恢复码也遗失则永久无法恢复。",
                 12, p["t2"], w=W - 72, lh=18))
     ch.append(R(16, 724, W - 32, 48, p["brand"], r=24))
     ch.append(T(16, 737, "下一步", 16, p["on_brand"], weight=FONT_SEMI, w=W - 32, align="center"))
@@ -557,7 +557,7 @@ def screen_recovery(p):
     ch = status_bar(p)
     ch += icon_back(16, 50, p["t1"])
     ch.append(T(48, 50, "恢复码 · 仅显示这一次", 20, p["t1"], weight=FONT_SEMI))
-    ch.append(T(20, 104, "请抄下并离线保存；遗失后高敏条目不可恢复。", 13, p["t2"], w=W - 40, lh=20))
+    ch.append(T(20, 104, "请抄下并离线保存；恢复备份时若隐私口令与恢复码都已遗失，高敏条目无法恢复。", 13, p["t2"], w=W - 40, lh=20))
     ch.append(R(24, 160, W - 48, 148, p["surface"], r=18))
     ch.append(T(24, 196, "3F2A 9C1B 77E0 45D8", 21, p["t1"], fam=MONO, weight=FONT_SEMI, w=W - 48, align="center", ls=1))
     ch.append(T(24, 236, "B1C4 0A99 F3D2 6E71", 21, p["t1"], fam=MONO, weight=FONT_SEMI, w=W - 48, align="center", ls=1))

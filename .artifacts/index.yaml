@@ -38,3 +38,9 @@ entries:
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.4：新增开启高敏（二级加密）不可逆提醒窗（15_TierConfirm）'
+  - id: 'ui-design:mockups-v0.5'
+    path: '../../design/README.md'
+    kind: mockup
+    status: draft
+    target_module: unassigned
+    note: 'UI 稿 v0.5：高敏提醒窗与 L2/恢复码文案改为备份恢复口径（口令遗失无法恢复该条 2FA 数据）'
