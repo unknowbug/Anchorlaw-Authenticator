@@ -86,5 +86,25 @@ eq('label', itemLabel('GitHub', 'me@x.com'), 'GitHub:me@x.com');
 eq('label account only', itemLabel('', 'me'), 'me');
 eq('label issuer only', itemLabel('GitHub', ''), 'GitHub');
 
+// S-14 additions: singular first-wins, unexpected params, overlong skipped
+import { buildMigrationUrisWithStats } from './migration.ts';
+throws('extra param', () => parseMigrationUri('otpauth-migration://offline?data=AAAA&x=1'), 'UNEXPECTED_PARAM');
+{
+  const dupSingleton = new Uint8Array([
+    ...fieldBytes(1, encodeOtpParameters(items[0])),
+    ...fieldVarint(2, 1), ...fieldVarint(2, 9),
+    ...fieldVarint(3, 1), ...fieldVarint(4, 0),
+  ]);
+  const d2 = decodeMigrationPayload(dupSingleton);
+  eq('first version wins', d2.batchSize, 1);
+}
+{
+  const longItem = { ...items[0], issuer: 'x'.repeat(400) };
+  const r = buildMigrationUrisWithStats([items[0], longItem], 1);
+  eq('overlong skipped', r.skipped, 1);
+  eq('valid kept', r.uris.length, 1);
+}
+console.log(`Migration S-14 tests: done`);
+
 console.log(`Migration tests: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

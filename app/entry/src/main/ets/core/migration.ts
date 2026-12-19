@@ -229,6 +229,10 @@ export function decodeMigrationPayload(bytes: Uint8Array): DecodedMigration {
   let batchSize = 0;
   let batchIndex = 0;
   let batchId = 0;
+  let seenVersion = false;
+  let seenBatchSize = false;
+  let seenBatchIndex = false;
+  let seenBatchId = false;
   let totalParams = 0;
 
   let pos = 0;
@@ -243,10 +247,10 @@ export function decodeMigrationPayload(bytes: Uint8Array): DecodedMigration {
     if (wire === 0) {
       const v = readVarint(bytes, pos);
       pos = v.next;
-      if (field === 2) version = v.value;
-      else if (field === 3) batchSize = v.value;
-      else if (field === 4) batchIndex = v.value;
-      else if (field === 5) batchId = v.value;
+      if (field === 2) { if (!seenVersion) { version = v.value; seenVersion = true; } }
+      else if (field === 3) { if (!seenBatchSize) { batchSize = v.value; seenBatchSize = true; } }
+      else if (field === 4) { if (!seenBatchIndex) { batchIndex = v.value; seenBatchIndex = true; } }
+      else if (field === 5) { if (!seenBatchId) { batchId = v.value; seenBatchId = true; } }
     } else if (wire === 2) {
       const len = readVarint(bytes, pos);
       pos = len.next;
@@ -281,6 +285,9 @@ function decodeOneParam(chunk: Uint8Array, skip: (reason: string) => void): Migr
   let alg = 0;
   let digits = 0;
   let type = 0;
+  let seenAlg = false;
+  let seenDigits = false;
+  let seenType = false;
   let pos = 0;
   while (pos < chunk.length) {
     const tag = readVarint(chunk, pos);
@@ -293,18 +300,18 @@ function decodeOneParam(chunk: Uint8Array, skip: (reason: string) => void): Migr
     if (wire === 0) {
       const v = readVarint(chunk, pos);
       pos = v.next;
-      if (field === 4) alg = v.value;
-      else if (field === 5) digits = v.value;
-      else if (field === 6) type = v.value;
+      if (field === 4) { if (!seenAlg) { alg = v.value; seenAlg = true; } }
+      else if (field === 5) { if (!seenDigits) { digits = v.value; seenDigits = true; } }
+      else if (field === 6) { if (!seenType) { type = v.value; seenType = true; } }
     } else if (wire === 2) {
       const len = readVarint(chunk, pos);
       pos = len.next;
       if (pos + len.value > chunk.length) throw new Error('INVALID_PROTOBUF');
       const val = chunk.subarray(pos, pos + len.value);
       pos += len.value;
-      if (field === 1) secret = new Uint8Array(val);
-      else if (field === 2) name = safeUtf8(val);
-      else if (field === 3) issuer = safeUtf8(val);
+      if (field === 1) { if (secret === null) secret = new Uint8Array(val); }
+      else if (field === 2) { if (name.length === 0) name = safeUtf8(val); }
+      else if (field === 3) { if (issuer.length === 0) issuer = safeUtf8(val); }
     } else if (wire === 5) {
       if (pos + 4 > chunk.length) throw new Error('INVALID_PROTOBUF');
       pos += 4;
@@ -358,24 +365,46 @@ export function parseMigrationUri(uri: string): DecodedMigration {
     if (key === 'data') {
       if (data) throw new Error('DUPLICATE_DATA');
       data = decodeURIComponent(eq >= 0 ? p.slice(eq + 1) : '');
+    } else if (key.length > 0) {
+      throw new Error('UNEXPECTED_PARAM');
     }
   }
   if (!data) throw new Error('MISSING_DATA');
   return decodeMigrationPayload(base64Decode(data));
 }
 
-/** 条目 → 分批，每码 ≤ MAX_ITEMS_PER_QR 条。 */
-export function buildMigrationUris(items: MigrationItem[], batchId: number): string[] {
+export interface BuildMigrationResult {
+  uris: string[];
+  skipped: number;
+}
+
+/** 条目 → 分批（每码 ≤ MAX_ITEMS_PER_QR 条）；超长/非法条目跳过并计数。 */
+export function buildMigrationUrisWithStats(items: MigrationItem[], batchId: number): BuildMigrationResult {
+  const valid: MigrationItem[] = [];
+  let skipped = 0;
+  for (const it of items) {
+    const label = itemLabel(it.issuer, it.account);
+    if (utf8Encode(it.issuer).length > 256 || utf8Encode(label).length > 512
+      || it.secret.length < 1 || it.secret.length > 64 || (it.digits !== 6 && it.digits !== 8)) {
+      skipped++;
+      continue;
+    }
+    valid.push(it);
+  }
   const uris: string[] = [];
   const chunks: MigrationItem[][] = [];
-  for (let i = 0; i < items.length; i += MAX_ITEMS_PER_QR) {
-    chunks.push(items.slice(i, i + MAX_ITEMS_PER_QR));
+  for (let i = 0; i < valid.length; i += MAX_ITEMS_PER_QR) {
+    chunks.push(valid.slice(i, i + MAX_ITEMS_PER_QR));
   }
   const batchSize = chunks.length;
   for (let i = 0; i < batchSize; i++) {
     uris.push(migrationUriFor(encodeMigrationPayload(chunks[i], batchSize, i, batchId >>> 0)));
   }
-  return uris;
+  return { uris, skipped };
+}
+
+export function buildMigrationUris(items: MigrationItem[], batchId: number): string[] {
+  return buildMigrationUrisWithStats(items, batchId).uris;
 }
 
 // ---------- 单条 otpauth:// ----------

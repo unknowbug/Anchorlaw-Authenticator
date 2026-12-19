@@ -968,6 +968,15 @@ struct Index {
   }
 
 
+  private confirmEnableL2(): void {
+    AlertDialog.show({
+      title: '启用云端备份加密（L2）？',
+      message: '启用后，华为账号云空间的备份会用你的口令再加密一层，服务端无法解密。\n恢复备份时若口令遗失将无法恢复云端备份（恢复码可代替）；恢复码也遗失则永久无法恢复。',
+      primaryButton: { value: '取消', action: () => {} },
+      secondaryButton: { value: '继续', action: () => { this.enableL2(); } },
+    });
+  }
+
   private async enableL2(): Promise<void> {
     this.l2Error = '';
     if (this.l2Pass !== this.l2Pass2) { this.l2Error = '两次输入不一致'; return; }
@@ -988,6 +997,7 @@ struct Index {
       SystemSecurity.setPrivacyMode(getContext(this) as common.UIAbilityContext, false);
       this.settings.l2Enabled = true;
       if (this.store !== null) await this.store.saveSettings(this.settings);
+      promptAction.showToast({ message: '已启用 L2；请手动上传备份覆盖云端' });
     } catch (e) {
       const msg = (e as Error).message;
       this.l2Error = msg.length > 0 ? msg : '启用失败';
@@ -1218,8 +1228,14 @@ struct Index {
 
   private async disableL2(): Promise<void> {
     if (this.l2 === null) return;
-    if (!this.l2.isUnlocked()) {
-      this.l2Error = '请先输入当前口令解锁';
+    if (this.l2Pass.length === 0) {
+      this.l2Error = '请输入当前口令后再关闭 L2';
+      promptAction.showToast({ message: '请输入当前口令后再关闭 L2' });
+      return;
+    }
+    const okNow = await this.l2.unlock(this.l2Pass);
+    if (!okNow) {
+      this.l2Error = '口令错误';
       return;
     }
     await this.l2.disable();
@@ -1318,7 +1334,7 @@ struct Index {
             Text(this.l2Error).fontSize(12).fontColor('#E84026').margin({ top: 8 })
           }
           Button(this.l2Busy ? '处理中…' : '启用隐私口令').width('100%').margin({ top: 20 })
-            .enabled(!this.l2Busy).onClick(() => { this.enableL2(); })
+            .enabled(!this.l2Busy).onClick(() => { this.confirmEnableL2(); })
         }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
       } else {
         Column() {
