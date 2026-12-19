@@ -108,6 +108,17 @@ export class VaultStore {
     }
   }
 
+  async getOrCreateDevOpenid(): Promise<string> {
+    const p = await preferences.getPreferences(this.ctx, 'aa_account');
+    let v = await p.get('openid', '') as string;
+    if (v.length === 0) {
+      v = 'dev-' + util.generateRandomUUID(false);
+      await p.put('openid', v);
+      await p.flush();
+    }
+    return v;
+  }
+
   async clearLocal(): Promise<void> {
     const p = await this.getPrefs();
     await p.clear();

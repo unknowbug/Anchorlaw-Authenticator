@@ -146,6 +146,7 @@ struct Index {
   private l2: L2Service | null = null;
   private vaultId: string = '';
   private deviceId: string = '';
+  private devAccount: string = '';
   private antiPeep: AntiPeepMonitor = new AntiPeepMonitor();
   private superPriv: SuperPrivacyMonitor = new SuperPrivacyMonitor();
   private backup: BackupController | null = null;
@@ -188,6 +189,7 @@ struct Index {
     }
     this.vaultId = await this.store.getOrCreateVaultId();
     this.deviceId = await this.store.getOrCreateDeviceId();
+    this.devAccount = await this.store.getOrCreateDevOpenid();
     if (this.keys !== null) {
       this.l2 = new L2Service(getContext(this) as common.UIAbilityContext, this.keys, this.vaultId);
       try {
@@ -1234,7 +1236,7 @@ struct Index {
   }
 
   private devOpenid(): string {
-    return 'dev-' + this.vaultId;
+    return this.devAccount;
   }
 
   private async refreshBackupMeta(): Promise<void> {
