@@ -2,7 +2,8 @@ import { common } from '@kit.AbilityKit';
 import { userAuth } from '@kit.UserAuthenticationKit';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { promptAction } from '@kit.ArkUI';
-import { scanBarcode, scanCore } from '@kit.ScanKit';
+import { scanBarcode, scanCore, detectBarcode } from '@kit.ScanKit';
+import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { util } from '@kit.ArkTS';
 import { VaultStore } from '../service/vault-store';
 import { KeyManager } from '../service/key-manager';
@@ -424,6 +425,25 @@ struct Index {
     }
   }
 
+  private async pickAlbumQr(): Promise<void> {
+    try {
+      const picker = new photoAccessHelper.PhotoViewPicker();
+      const opt = new photoAccessHelper.PhotoSelectOptions();
+      opt.MIMEType = photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE;
+      opt.maxSelectNumber = 1;
+      const res = await picker.select(opt);
+      if (res.photoUris.length === 0) return;
+      const results = await detectBarcode.decode({ uri: res.photoUris[0] });
+      if (results.length === 0 || results[0].originalValue.length === 0) {
+        promptAction.showToast({ message: '未识别到二维码' });
+        return;
+      }
+      await this.handleScanText(results[0].originalValue);
+    } catch (e) {
+      promptAction.showToast({ message: '相册识别失败' });
+    }
+  }
+
   private async handleScanText(text: string): Promise<void> {
     try {
       if (text.startsWith('otpauth-migration://')) {
@@ -812,8 +832,12 @@ struct Index {
         Text('手动输入密钥').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 })
       }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
 
-      Button('扫描二维码').width('92%').height(44).margin({ top: 8 }).enabled(!this.superPrivacyOn)
-        .onClick(() => { this.scanQr(); })
+      Row() {
+        Button('扫描二维码').layoutWeight(1).height(44).enabled(!this.superPrivacyOn)
+          .onClick(() => { this.scanQr(); })
+        Button('从相册选择').layoutWeight(1).height(44).margin({ left: 8 })
+          .onClick(() => { this.pickAlbumQr(); })
+      }.width('92%').margin({ top: 8 })
       if (this.superPrivacyOn) {
         Text('超级隐私模式已开启：相机不可用，无法扫描二维码添加 2FA 条目；可手动输入。')
           .fontSize(12).fontColor('#ED6F21').padding({ left: 16, right: 16, top: 8 })
