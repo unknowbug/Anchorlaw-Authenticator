@@ -31,13 +31,13 @@
 | 2 | 密钥证明 | 未实现 HUKS `attestKeyItem` + 服务端校验；上传/下载未带证明 |
 | 3 | 存储引擎 | 条目存 Preferences 加密 JSON，非规范的 RelationalStore 表 `totp_items` |
 | 4 | HUKS 用户认证访问控制 | `aa_vault_key` 目前无 `HUKS_TAG_USER_AUTH_TYPE` / `AUTH_TOKEN` 访问控制，authToken 未用于解密 |
-| 5 | 冷启动自动拉云备份 | 未实现（登录后空库自动下载、24 数据对照/25 覆盖确认完整 UI 未接） |
+| 5 | 冷启动自动拉云备份 | 已按开发模拟云实现：解锁后空库+云端有备份 → 自动恢复（L2 需先解锁）；本机+云端都有数据 → 数据对照（保持本机 / 用云端覆盖 + 系统认证）；仍基于 StubCloudTransport |
 | 6 | 账号绑定 openid | 未接 Account Kit，`openid` 为开发占位 `dev-<vaultId>`；换账号上传确认未实现 |
-| 7 | 单条 otpauth:// 展示页 | 未做（扫码导入已支持） |
-| 8 | 相册选图识别 | 只用了 Scan Kit 的 enableAlbum；未用 PhotoViewPicker + detectBarcode |
+| 7 | 单条 otpauth:// 展示页 | 已做（详情页「单条二维码」→ otpQr 页，离开/锁定清空） |
+| 8 | 相册选图识别 | 已做：PhotoViewPicker + detectBarcode.decode |
 | 9 | 系统云备份留痕 | BackupExtensionAbility 未建；导出留痕未落盘（仅设计） |
-| 10 | 迁移码导入预览页（17） | 用 AlertDialog 确认，不是完整 17 预览页（含 skipped 列表） |
-| 11 | L2 页面细节 | 未做完整 28/29/36 对应页面；口令退避（47）未实现持久化计数；修改口令后的「立即上传覆盖」引导未接 |
+| 10 | 迁移码导入预览页（17） | AlertDialog 确认 + 跳过计数 + 批次去重（内存）；非独立 17 页面 |
+| 11 | L2 页面细节 | 已做启用/解锁/恢复码解锁/修改口令/关闭 L2 + 失败退避（30s 起翻倍到 300s）；「修改后立即上传覆盖」引导未接 |
 | 12 | 安全细节 | 恢复码页未单独整页（用页面内文本）；未实现「恢复码页可截屏例外」的页面级开关（当前全 App 解锁后统一开隐私模式） |
 | 13 | 锁定规则 | 退后台锁定信号不覆盖进程被杀；应用重启后 locked=true 已满足；剪贴板 30 秒计时器在进程被杀时丢失 |
 | 14 | 测试 | 设备端无自动化测试（ohosTest/hypium 未接）；核心纯逻辑 150 项 Node 测试通过；HUKS/crypto/系统安全/扫码/QRCode 需在 Mate 60 真机验证 |
