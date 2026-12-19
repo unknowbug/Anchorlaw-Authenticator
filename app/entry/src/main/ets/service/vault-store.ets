@@ -137,6 +137,15 @@ export class VaultStore {
   }
 
 
+  async getApiBase(): Promise<string> {
+    try {
+      const p = await preferences.getPreferences(this.ctx, 'aa_config');
+      return await p.get('api_base', '') as string;
+    } catch (e) {
+      return '';
+    }
+  }
+
   async clearLocal(): Promise<void> {
     const p = await this.getPrefs();
     await p.clear();

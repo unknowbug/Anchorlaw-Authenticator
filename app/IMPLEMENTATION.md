@@ -107,3 +107,9 @@
 2. 本地存储仍是 Preferences 加密 JSON，未迁 RelationalStore；`aa_vault_key` 未绑定 HUKS 用户认证访问控制（认证门在应用层：认证成功前不加载数据，锁定清内存）。
 3. 真机未验证项：防窥 HIDE 蒙层/超级隐私（系统开关关闭）、相机扫码与相册识别、与 Google Authenticator 互扫迁移（需第二台设备）。
 4. 无设备端自动化测试（ohosTest/hypium 未接）。
+
+## Round 36：HTTP 云端适配层（可配置）
+
+- 新增 `service/cloud-http.ets`：`HttpCloudTransport implements CloudTransport`，按 `backup-protocol-v0.2 §5` 调 `/v1/backup/meta|backup`（GET/PUT/DELETE），带 `Authorization: Bearer`、`If-None-Match: *` / `If-Match: <version>`、`Idempotency-Key`；错误响应 `{code}` 透传为 Error('代码')。
+- 选择逻辑：`aa_config` 偏好里 `api_base` 非空 → HTTP 适配层（`session_token` 同时从 `aa_config` 读）；为空 → `StubCloudTransport`。
+- 尚未实现：Account Kit 授权码换会话（`/v1/session/exchange|refresh|logout`）、`/v1/attest/challenge` + HUKS 密钥证明请求头、真实服务的响应结构联调（无后端可测）。

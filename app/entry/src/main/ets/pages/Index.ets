@@ -14,7 +14,8 @@ import { hmacFn, randomBytes } from '../core/crypto-harmony';
 import { L2Service } from '../service/l2-service';
 import { MigrationItem, buildMigrationUris, buildMigrationUrisWithStats, parseMigrationUri, parseOtpAuthUri, formatOtpAuthUri, OtpAuthParam } from '../core/migration';
 import { SystemSecurity, AntiPeepMonitor, SuperPrivacyMonitor } from '../service/system-security';
-import { StubCloudTransport } from '../service/cloud-transport';
+import { StubCloudTransport, CloudTransport } from '../service/cloud-transport';
+import { HttpCloudTransport } from '../service/cloud-http';
 import { BackupController } from '../service/backup-controller';
 
 interface CodeView {
@@ -203,9 +204,15 @@ struct Index {
         this.l2Enabled = false;
         promptAction.showToast({ message: 'L2 状态读取失败' });
       }
-      this.backup = new BackupController(
-        getContext(this) as common.UIAbilityContext, this.store, this.l2,
-        new StubCloudTransport(getContext(this) as common.UIAbilityContext), this.vaultId, this.deviceId);
+      const ctx2 = getContext(this) as common.UIAbilityContext;
+      let transport: CloudTransport = new StubCloudTransport(ctx2);
+      const apiBase = await this.store.getApiBase();
+      if (apiBase.length > 0) {
+        const httpT = new HttpCloudTransport(apiBase);
+        await httpT.loadSession(ctx2);
+        transport = httpT;
+      }
+      this.backup = new BackupController(ctx2, this.store, this.l2, transport, this.vaultId, this.deviceId);
     }
     this.startTimer();
     await this.refreshCodes();
