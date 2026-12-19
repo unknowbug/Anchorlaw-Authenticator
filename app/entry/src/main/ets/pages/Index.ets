@@ -1531,6 +1531,11 @@ struct Index {
     await this.l2.disable();
     this.l2Enabled = false;
     this.l2Unlocked = false;
+    this.l2Pass = '';
+    this.l2Pass2 = '';
+    this.l2NewPass = '';
+    this.l2Recovery = '';
+    this.l2CloseAsk = false;
     this.settings.l2Enabled = false;
     if (this.store !== null) await this.store.saveSettings(this.settings);
     promptAction.showToast({ message: '已关闭 L2（之后上传为 L1）' });
