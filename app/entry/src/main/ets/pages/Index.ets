@@ -155,6 +155,7 @@ struct Index {
   private graceTimer: number = -1;
   private pendingLockAt: number = 0;
   private batchSeen: Map<number, number[]> = new Map();
+  private lastBackPressed: number = 0;
   private pendingMigration: MigrationItem[] = [];
   private pendingBatchId: number = 0;
   private pendingBatchIndex: number = 0;
@@ -1751,6 +1752,75 @@ struct Index {
           .margin({ bottom: 16 }).onClick(() => { this.closeTransfer(); })
       }
     }.width('100%').height('100%').backgroundColor('#F1F3F5')
+  }
+
+  onBackPress(): boolean {
+    if (this.plusMenuOpen) {
+      this.plusMenuOpen = false;
+      return true;
+    }
+    if (this.dlgOpen) {
+      this.dlgOpen = false;
+      return true;
+    }
+    if (this.sortMode) {
+      this.sortMode = false;
+      this.sortDraft = [];
+      return true;
+    }
+    if (this.searchOpen) {
+      this.searchOpen = false;
+      this.query = '';
+      return true;
+    }
+    if (this.locked) {
+      return this.handleExitBack();
+    }
+    if (this.page === 'transfer') {
+      this.closeTransfer();
+      return true;
+    }
+    if (this.page === 'backup' || this.page === 'about') {
+      this.page = 'settings';
+      return true;
+    }
+    if (this.page === 'l2') {
+      if (this.l2Recovery.length > 0) {
+        this.ackRecovery(true);
+      } else {
+        this.page = 'settings';
+      }
+      return true;
+    }
+    if (this.page === 'add' || this.page === 'detail') {
+      this.page = 'vault';
+      return true;
+    }
+    if (this.page === 'itemMore') {
+      this.page = 'detail';
+      return true;
+    }
+    if (this.page === 'otpQr') {
+      this.singleUri = '';
+      this.page = 'detail';
+      return true;
+    }
+    if (this.page === 'settings') {
+      this.page = 'vault';
+      return true;
+    }
+    return this.handleExitBack();
+  }
+
+  private handleExitBack(): boolean {
+    const now = Date.now();
+    if (now - this.lastBackPressed < 2000) {
+      this.lastBackPressed = 0;
+      return false;
+    }
+    this.lastBackPressed = now;
+    promptAction.showToast({ message: '再按一次退出应用' });
+    return true;
   }
 
   build() {
