@@ -1191,6 +1191,12 @@ struct Index {
     }.width('100%').height('100%').backgroundColor('#F1F3F5')
   }
 
+  private closeTransfer(): void {
+    this.transferUris = [];
+    this.transferIdx = 0;
+    this.page = 'settings';
+  }
+
   private async buildTransferNow(): Promise<void> {
     const arr: MigrationItem[] = [];
     for (const it of this.items) {
@@ -1283,6 +1289,13 @@ struct Index {
     await this.refreshBackupMeta();
   }
 
+  private cloudMetaShort(): string {
+    if (this.cloudMeta === '未查询') return '—';
+    if (this.cloudMeta === '云端无备份') return '无备份';
+    if (this.cloudMeta.indexOf('云端备份：') === 0) return this.cloudMeta.substring(5);
+    return this.cloudMeta;
+  }
+
   @Builder
   backupView() {
     Column() {
@@ -1290,32 +1303,77 @@ struct Index {
         Image($r('app.media.ic_back')).width(24).height(24)
           .onClick(() => { this.page = 'settings'; })
         Text('备份与恢复').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 })
-      }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
+      }.width('100%').padding({ left: 16, right: 16, top: 10, bottom: 6 }).height(56).alignItems(VerticalAlign.Center)
 
-      Column() {
-        Text('本机条目：' + this.items.length.toString() + ' 个').fontSize(14).fontColor('#182431')
-        Text(this.cloudMeta).fontSize(14).fontColor('#182431').margin({ top: 8 })
-        Text('加密：' + (this.l2Enabled ? 'L2（需口令）' : 'L1（无需口令）')).fontSize(14).fontColor('#182431').margin({ top: 8 })
-        Text('开发模拟云：使用本地存储模拟后端；生产替换为华为账号云端备份。').fontSize(12).fontColor('#8A9099').margin({ top: 12 })
+      Scroll() {
+        Column() {
+          Text('华为账号').fontSize(13).fontColor('#8A9099').width('100%').padding({ left: 20, top: 8, bottom: 6 })
+          Column() {
+            Row() {
+              Column() {
+                Text('已登录').fontSize(16).fontWeight(FontWeight.Medium).fontColor('#182431')
+                Text('退出登录').fontSize(12).fontColor('#0A59F7').margin({ top: 2 })
+                  .onClick(() => { promptAction.showToast({ message: '开发模拟账号：接入华为账号后可退出' }); })
+              }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+              Text('开发模拟账号').fontSize(13).fontColor('#5E6670')
+            }.width('100%').height(68).alignItems(VerticalAlign.Center)
+          }.backgroundColor('#FFFFFF').borderRadius(18).padding({ left: 16, right: 16 }).margin({ left: 16, right: 16 })
 
-        Button(this.cloudBusy ? '处理中…' : '上传备份').width('100%').height(44).margin({ top: 20 })
-          .enabled(!this.cloudBusy)
-          .onClick(() => {
-            if (this.cloudMeta === '云端无备份') {
-              this.doUpload(false);
-            } else {
-              this.openDialog('服务器上已存在备份', '覆盖后旧备份将被替换，且无法找回。是否覆盖？', '覆盖上传', 'upload_overwrite', true);
-            }
-          })
-        Button('从云端恢复（覆盖本机）').width('100%').height(44).margin({ top: 10 })
-          .onClick(() => {
-            this.openDialog('用云端备份覆盖本机？', '本机现有条目将被删除并替换为云端的条目。此操作无法撤销。', '覆盖本机', 'restore_overwrite', true);
-          })
-        Button('删除云端备份').width('100%').height(44).margin({ top: 10 }).backgroundColor('#FFFFFF').fontColor('#E84026')
-          .onClick(() => {
-            this.openDialog('删除云端备份？', '将删除华为账号云端的备份。本机条目不受影响。删除后云端备份无法恢复。', '删除', 'delete_cloud', true);
-          })
-      }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
+          Text('数据情况').fontSize(13).fontColor('#8A9099').width('100%').padding({ left: 20, top: 16, bottom: 6 })
+          Column() {
+            Row() {
+              Text('本机条目').fontSize(15).fontColor('#182431')
+              Blank()
+              Text(this.items.length.toString() + ' 个').fontSize(13).fontColor('#8A9099')
+            }.width('100%').height(44).alignItems(VerticalAlign.Center)
+            Divider().color('#E5E7EA')
+            Row() {
+              Text('云端备份').fontSize(15).fontColor('#182431')
+              Blank()
+              Text(this.cloudMetaShort()).fontSize(13).fontColor('#8A9099')
+            }.width('100%').height(44).alignItems(VerticalAlign.Center)
+            Divider().color('#E5E7EA')
+            Row() {
+              Text('上次备份').fontSize(15).fontColor('#182431')
+              Blank()
+              Text(this.settings.lastBackupAt > 0 ? this.backupTimeLabel().replace('上次成功 ', '') : '—').fontSize(13).fontColor('#8A9099')
+            }.width('100%').height(44).alignItems(VerticalAlign.Center)
+
+            Button(this.cloudBusy ? '处理中…' : '上传备份').width('100%').height(48).borderRadius(24).fontSize(17).fontWeight(FontWeight.Medium)
+              .margin({ top: 12 }).enabled(!this.cloudBusy)
+              .onClick(() => {
+                if (this.cloudMeta === '云端无备份') {
+                  this.doUpload(false);
+                } else if (this.cloudMeta === '未查询') {
+                  this.refreshBackupMeta().then(() => {
+                    if (this.cloudMeta === '云端无备份') {
+                      this.doUpload(false);
+                    } else {
+                      this.openDialog('服务器上已存在备份', '覆盖后旧备份将被替换，且无法找回。是否覆盖？', '覆盖上传', 'upload_overwrite', true);
+                    }
+                  });
+                } else {
+                  this.openDialog('服务器上已存在备份', '覆盖后旧备份将被替换，且无法找回。是否覆盖？', '覆盖上传', 'upload_overwrite', true);
+                }
+              })
+            Row() {
+              Text('从云端恢复').fontSize(14).fontColor('#0A59F7').layoutWeight(1).textAlign(TextAlign.Center)
+                .onClick(() => {
+                  this.openDialog('用云端备份覆盖本机？', '本机现有条目将被删除并替换为云端的条目。此操作无法撤销。', '覆盖本机', 'restore_overwrite', true);
+                })
+              Text('删除云端备份').fontSize(14).fontColor('#E84026').layoutWeight(1).textAlign(TextAlign.Center)
+                .onClick(() => {
+                  this.openDialog('删除云端备份？', '将删除华为账号云端的备份。本机条目不受影响。删除后云端备份无法恢复。', '删除', 'delete_cloud', true);
+                })
+            }.width('100%').margin({ top: 12 })
+          }.backgroundColor('#FFFFFF').borderRadius(18).padding({ left: 16, right: 16, top: 4, bottom: 14 }).margin({ left: 16, right: 16 })
+
+          Text('不会自动上传。上传或恢复前都会先确认覆盖。仅当本机为空且已登录时自动下载云端备份。系统云备份只同步导出留痕。')
+            .fontSize(12).fontColor('#8A9099').lineHeight(18).width('100%').padding({ left: 20, right: 20, top: 16 })
+          Text('开发模拟云：当前使用本地存储模拟后端（未接入华为账号云端）。').fontSize(12).fontColor('#8A9099')
+            .width('100%').padding({ left: 20, right: 20, top: 6 })
+        }.width('100%')
+      }.layoutWeight(1)
     }.width('100%').height('100%').backgroundColor('#F1F3F5')
   }
 
@@ -1697,9 +1755,9 @@ struct Index {
     Column() {
       Row() {
         Image($r('app.media.ic_back')).width(24).height(24)
-          .onClick(() => { this.page = 'settings'; this.transferUris = []; })
+          .onClick(() => { this.closeTransfer(); })
         Text('转移账户').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 })
-      }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
+      }.width('100%').padding({ left: 16, right: 16, top: 10, bottom: 6 }).height(56).alignItems(VerticalAlign.Center)
 
       if (this.transferUris.length === 0) {
         Column() {
@@ -1707,21 +1765,36 @@ struct Index {
         }.layoutWeight(1).justifyContent(FlexAlign.Center)
       } else {
         Column() {
-          if (this.antiPeepEnabled) {
-            Text('防窥保护已开启').fontSize(12).fontColor('#0A59F7').margin({ bottom: 8 })
-          }
+          Row() {
+            Text('已禁止截屏与录屏').fontSize(12).fontColor('#0A59F7').padding({ left: 10, right: 10, top: 5, bottom: 5 })
+              .backgroundColor('#E7F0FF').borderRadius(13)
+            if (this.antiPeepEnabled) {
+              Text('防窥保护已开启').fontSize(12).fontColor('#0A59F7').margin({ left: 8 })
+                .padding({ left: 10, right: 10, top: 5, bottom: 5 }).backgroundColor('#E7F0FF').borderRadius(13)
+            }
+          }.width('100%').justifyContent(FlexAlign.Center).margin({ bottom: 6 })
+
           Text('用新设备扫描下方二维码').fontSize(13).fontColor('#5E6670')
-          QRCode(this.transferUris[this.transferIdx]).width(220).height(220).margin({ top: 16 })
+
+          Column() {
+            QRCode(this.transferUris[this.transferIdx]).width(220).height(220)
+          }.backgroundColor('#FFFFFF').borderRadius(18).padding(16).margin({ top: 14 })
+
           Text('第 ' + (this.transferIdx + 1).toString() + ' / ' + this.transferUris.length.toString() + ' 个二维码 · 共 ' + this.items.length.toString() + ' 个条目')
             .fontSize(12).fontColor('#8A9099').margin({ top: 16 })
-          Text('导入后请在新旧设备上核对同一账户的验证码是否一致；不一致则该条目迁移失败。')
-            .fontSize(12).fontColor('#5E6670').margin({ top: 12 }).padding({ left: 24, right: 24 })
-          Text('二维码包含明文密钥；离开本页立即失效。').fontSize(12).fontColor('#8A9099').margin({ top: 8 })
+
           if (this.transferIdx + 1 < this.transferUris.length) {
-            Button('下一个二维码').width(220).margin({ top: 20 })
+            Button('下一个二维码').width(200).height(40).margin({ top: 10 })
               .onClick(() => { this.transferIdx = this.transferIdx + 1; })
           }
-        }.layoutWeight(1).justifyContent(FlexAlign.Center)
+
+          Text('导入后请在新旧设备上核对同一账户的验证码是否一致；不一致则该条目迁移失败。')
+            .fontSize(12).fontColor('#5E6670').margin({ top: 12 }).padding({ left: 24, right: 24 }).textAlign(TextAlign.Center)
+          Text('二维码包含明文密钥；离开本页立即失效。').fontSize(12).fontColor('#8A9099').margin({ top: 10 })
+        }.layoutWeight(1)
+
+        Button('关闭').width('92%').height(48).borderRadius(24).fontSize(17).fontWeight(FontWeight.Medium)
+          .margin({ bottom: 16 }).onClick(() => { this.closeTransfer(); })
       }
     }.width('100%').height('100%').backgroundColor('#F1F3F5')
   }
