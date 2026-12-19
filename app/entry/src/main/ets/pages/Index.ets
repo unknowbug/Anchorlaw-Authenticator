@@ -777,6 +777,16 @@ struct Index {
     this.pendingMigration = [];
     this.searchOpen = false;
     this.query = '';
+    this.fIssuer = '';
+    this.fAccount = '';
+    this.fSecret = '';
+    this.fPeriod = '30';
+    this.fAlgorithm = 'SHA1';
+    this.fDigits = 6;
+    this.formError = '';
+    this.l2Ack = false;
+    this.l2Editing = false;
+    this.l2CloseAsk = false;
     this.antiPeepHidden = false;
     this.antiPeep.stop();
     this.superPriv.stop();
