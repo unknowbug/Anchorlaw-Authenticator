@@ -475,10 +475,10 @@ def screen_manual(p):
     ch.append(T(20, 490, "位数", 13, p["t2"]))
     sy = 514
     ch.append(R(sx, sy, sw2, 40, p["surface2"], r=12))
-    ch.append(R(sx + 4, sy + 4, (sw2 - 8) / 3, 32, p["surface"], r=9))
-    for i, lab in enumerate(["6", "7", "8"]):
-        ch.append(T(sx + i * (sw2 - 8) / 3, sy + 11, lab, 14, p["t1"] if i == 0 else p["t3"],
-                    weight=FONT_SEMI if i == 0 else FONT_REG, w=(sw2 - 8) / 3, align="center"))
+    ch.append(R(sx + 4, sy + 4, (sw2 - 8) / 2, 32, p["surface"], r=9))
+    for i, lab in enumerate(["6", "8"]):
+        ch.append(T(sx + i * (sw2 - 8) / 2, sy + 11, lab, 14, p["t1"] if i == 0 else p["t3"],
+                    weight=FONT_SEMI if i == 0 else FONT_REG, w=(sw2 - 8) / 2, align="center"))
     # period
     ch.append(T(20, 574, "周期（秒）", 13, p["t2"]))
     ch.append(R(16, 598, W - 32, 48, p["surface"], r=12))
