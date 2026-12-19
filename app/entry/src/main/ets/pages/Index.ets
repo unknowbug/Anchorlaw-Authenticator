@@ -2,14 +2,16 @@ import { common } from '@kit.AbilityKit';
 import { userAuth } from '@kit.UserAuthenticationKit';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { promptAction } from '@kit.ArkUI';
+import { scanBarcode, scanCore } from '@kit.ScanKit';
 import { util } from '@kit.ArkTS';
 import { VaultStore } from '../service/vault-store';
 import { KeyManager } from '../service/key-manager';
 import { TotpItem, AppSettings, defaultSettings } from '../model/types';
-import { generateTotp, remainingSeconds, decodeBase32 } from '../core/totp';
+import { generateTotp, remainingSeconds, decodeBase32, encodeBase32 } from '../core/totp';
 import { hmacFn, randomBytes } from '../core/crypto-harmony';
 import { L2Service } from '../service/l2-service';
-import { MigrationItem, buildMigrationUris } from '../core/migration';
+import { MigrationItem, buildMigrationUris, parseMigrationUri, parseOtpAuthUri, OtpAuthParam } from '../core/migration';
+import { SystemSecurity, AntiPeepMonitor, SuperPrivacyMonitor } from '../service/system-security';
 
 interface CodeView {
   id: string;
@@ -49,11 +51,16 @@ struct Index {
   @State l2Busy: boolean = false;
   @State transferUris: string[] = [];
   @State transferIdx: number = 0;
+  @State antiPeepHidden: boolean = false;
+  @State superPrivacyOn: boolean = false;
+  @StorageLink('aa.lockSignal') @Watch('onLockSignal') lockSignal: number = 0;
   private store: VaultStore | null = null;
   private keys: KeyManager | null = null;
   private l2: L2Service | null = null;
   private vaultId: string = '';
   private deviceId: string = '';
+  private antiPeep: AntiPeepMonitor = new AntiPeepMonitor();
+  private superPriv: SuperPrivacyMonitor = new SuperPrivacyMonitor();
   private timer: number = -1;
 
   aboutToAppear(): void {
@@ -225,6 +232,7 @@ struct Index {
             this.page = 'vault';
             this.startTimer();
             this.refreshCodes();
+            this.onUnlocked();
           } else if (res.result === userAuth.UserAuthResultCode.CANCELED) {
             this.gateError = '验证已取消，请重试';
           } else {
@@ -310,6 +318,117 @@ struct Index {
     } catch (e) {
       // ignore
     }
+  }
+
+  private async scanQr(): Promise<void> {
+    try {
+      const ctx = getContext(this) as common.UIAbilityContext;
+      const options: scanBarcode.ScanOptions = {
+        scanTypes: [scanCore.ScanType.QR_CODE],
+        enableMultiMode: false,
+        enableAlbum: true,
+      };
+      const res = await scanBarcode.startScanForResult(ctx, options);
+      await this.handleScanText(res.originalValue);
+    } catch (e) {
+      // 用户取消或扫码失败
+    }
+  }
+
+  private async handleScanText(text: string): Promise<void> {
+    try {
+      if (text.startsWith('otpauth-migration://')) {
+        const dec = parseMigrationUri(text);
+        if (dec.items.length === 0) {
+          promptAction.showToast({ message: '没有可导入的条目' });
+          return;
+        }
+        AlertDialog.show({
+          title: '导入转移账户',
+          message: '扫描到 ' + dec.items.length.toString() + ' 个条目，是否导入？',
+          primaryButton: { value: '取消', action: () => {} },
+          secondaryButton: { value: '导入', action: () => { this.importMigration(dec.items); } },
+        });
+      } else if (text.startsWith('otpauth://')) {
+        const p = parseOtpAuthUri(text);
+        await this.addFromOtpAuth(p);
+        promptAction.showToast({ message: '已添加' });
+      } else {
+        promptAction.showToast({ message: '无法识别的二维码' });
+      }
+    } catch (e) {
+      promptAction.showToast({ message: '无法导入：' + (e as Error).message });
+    }
+  }
+
+  private async addFromOtpAuth(p: OtpAuthParam): Promise<void> {
+    const ts = Date.now();
+    let maxOrder = -1;
+    for (const it of this.items) {
+      if (it.sortOrder > maxOrder) maxOrder = it.sortOrder;
+    }
+    const item: TotpItem = {
+      id: util.generateRandomUUID(false), issuer: p.issuer, account: p.account, secret: p.secret,
+      algorithm: p.algorithm, digits: p.digits, period: p.period,
+      sortOrder: maxOrder + 1, createdAt: ts, updatedAt: ts,
+    };
+    const next = this.items.concat([item]);
+    this.items = next;
+    if (this.store !== null) await this.store.saveItems(next);
+    await this.refreshCodes();
+  }
+
+  private async importMigration(items: MigrationItem[]): Promise<void> {
+    const ts = Date.now();
+    let maxOrder = -1;
+    for (const it of this.items) {
+      if (it.sortOrder > maxOrder) maxOrder = it.sortOrder;
+    }
+    let added = 0;
+    let next = this.items.slice();
+    for (const mi of items) {
+      maxOrder++;
+      const item: TotpItem = {
+        id: util.generateRandomUUID(false), issuer: mi.issuer, account: mi.account,
+        secret: encodeBase32(mi.secret), algorithm: mi.algorithm, digits: mi.digits,
+        period: 30, sortOrder: maxOrder, createdAt: ts, updatedAt: ts,
+      };
+      next = next.concat([item]);
+      added++;
+    }
+    this.items = next;
+    if (this.store !== null) await this.store.saveItems(next);
+    await this.refreshCodes();
+    this.page = 'vault';
+    promptAction.showToast({ message: '已导入 ' + added.toString() + ' 个条目' });
+  }
+
+  private async onUnlocked(): Promise<void> {
+    const ctx = getContext(this) as common.UIAbilityContext;
+    await SystemSecurity.setPrivacyMode(ctx, true);
+    await this.antiPeep.start((hidden: boolean) => { this.antiPeepHidden = hidden; });
+    await this.superPriv.start((on: boolean) => { this.superPrivacyOn = on; });
+  }
+
+  onLockSignal(): void {
+    if (!this.locked) {
+      this.lockNow();
+    }
+  }
+
+  private lockNow(): void {
+    this.locked = true;
+    this.page = 'vault';
+    this.showCodes = false;
+    this.codes = [];
+    this.selectedId = '';
+    this.antiPeepHidden = false;
+    this.antiPeep.stop();
+    this.superPriv.stop();
+    if (this.l2 !== null) this.l2.lock();
+    this.l2Unlocked = false;
+    const ctx = getContext(this) as common.UIAbilityContext;
+    SystemSecurity.setPrivacyMode(ctx, false);
   }
 
   @Builder
@@ -453,6 +572,12 @@ struct Index {
         Text('手动输入密钥').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 })
       }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
 
+      Button('扫描二维码').width('92%').height(44).margin({ top: 8 }).enabled(!this.superPrivacyOn)
+        .onClick(() => { this.scanQr(); })
+      if (this.superPrivacyOn) {
+        Text('超级隐私模式已开启：相机不可用，无法扫描二维码添加 2FA 条目；可手动输入。')
+          .fontSize(12).fontColor('#ED6F21').padding({ left: 16, right: 16, top: 8 })
+      }
       Column() {
         Text('发行方').fontSize(13).fontColor('#5E6670').width('100%')
         TextInput({ placeholder: '如 GitHub', text: this.fIssuer })
@@ -672,19 +797,32 @@ struct Index {
   }
 
   build() {
-    Column() {
-      if (this.locked) {
-        this.gateView()
-      } else if (this.page === 'vault') {
-        this.vaultView()
-      } else if (this.page === 'detail') {
-        this.detailView()
-      } else if (this.page === 'itemMore') {
-        this.itemMoreView()
-      } else if (this.page === 'add') {
-        this.addView()
-      } else {
-        this.settingsView()
+    Stack() {
+      Column() {
+        if (this.locked) {
+          this.gateView()
+        } else if (this.page === 'vault') {
+          this.vaultView()
+        } else if (this.page === 'detail') {
+          this.detailView()
+        } else if (this.page === 'itemMore') {
+          this.itemMoreView()
+        } else if (this.page === 'add') {
+          this.addView()
+        } else if (this.page === 'l2') {
+          this.l2View()
+        } else if (this.page === 'transfer') {
+          this.transferView()
+        } else {
+          this.settingsView()
+        }
+      }.width('100%').height('100%')
+
+      if (!this.locked && this.antiPeepHidden) {
+        Column() {
+          Text('检测到有人注视屏幕').fontSize(18).fontWeight(FontWeight.Medium).fontColor('#182431')
+          Text('二维码已隐藏，请确认安全后再查看。').fontSize(13).fontColor('#5E6670').margin({ top: 8 })
+        }.width('100%').height('100%').justifyContent(FlexAlign.Center).backgroundColor('#F1F3F5')
       }
     }.width('100%').height('100%')
   }
