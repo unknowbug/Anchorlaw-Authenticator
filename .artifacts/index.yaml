@@ -140,3 +140,9 @@ entries:
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.18：手动排序入口与 40_SortMode；L2 口令 ≥10 位 + 弱口令检测；中文名 AA验证器；V1 不做合并'
+  - id: 'ui-design:mockups-v0.19'
+    path: '../../design/README.md'
+    kind: mockup
+    status: draft
+    target_module: unassigned
+    note: 'UI 稿 v0.19：取消高敏设计（删 18/35/37/38），L2 简化为整库云端备份加密；34 画板'

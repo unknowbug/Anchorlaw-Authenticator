@@ -1,4 +1,4 @@
-# UI 设计稿 v0.18（FigCraft）
+# UI 设计稿 v0.19（FigCraft）
 
 产品英文名：**Anchorlaw-Authenticator**（中文暂用「AA验证器」）。主界面沿用微软验证器的卡片列表骨架，配色为项目 token（鸿蒙蓝 #0A59F7）。
 
@@ -6,7 +6,7 @@
 
 | 路径 | 说明 |
 |---|---|
-| `figcraft/Anchorlaw-Authenticator-v0.18.figcraft` | 设计源文件（38 个画板，可在 FigCraft 桌面端打开继续编辑；副本在 ~/Documents/） |
+| `figcraft/Anchorlaw-Authenticator-v0.19.figcraft` | 设计源文件（34 个画板，可在 FigCraft 桌面端打开继续编辑；副本在 ~/Documents/） |
 | `scripts/screens.json` | FigCraft 命令脚本（由 `build_ui.py` 生成） |
 | `build_ui.py` | 生成器：改布局/文案后重跑 |
 | `exports/*.png` | 每个画板一张 360×800 渲染图 |
@@ -19,7 +19,7 @@
 | 01_Gate | 门控锁屏（系统认证入口） |
 | 02_Vault | 验证码列表（默认：只显示账号信息，不显示码） |
 | 03_Vault_Empty | 空态 |
-| 04_Detail | 条目详情（点条目后才有大码 + 倒计时环；无算法/位数/周期；仅高敏开关） |
+| 04_Detail | 条目详情（点条目后才有大码 + 倒计时环；无算法/位数/周期、无高敏开关；只有删除） |
 | 05_PlusMenu | 右上「+」菜单：扫码 / 手动输入 / 相册 / **显示一次性密码（开关，默认关）** |
 | 06_Vault_ShowCodes | 「显示一次性密码」打开：码 + 倒计时环在账号信息下一行，同一 Panel |
 | 07_ManualAdd | 手动输入（位数只有 6 / 8） |
@@ -33,7 +33,6 @@
 | 15_Transfer_Entry | 转移账户入口：生成转移二维码 / 扫描二维码导入 |
 | 16_Transfer_QR | 转移二维码展示：禁截屏录屏（系统隐私模式）+ 防窥保护 chip、无倒计时、单屏一个码、无复制/保存 |
 | 17_Transfer_Import | 扫码导入预览（3 个条目 → 确认导入） |
-| 18_TierConfirm | 详情页开启高敏（二级加密）提醒窗（备份恢复口径） |
 | 19_L2Status | 设置 → 隐私口令（L2）状态页 |
 | 20_L2Confirm | 设置页启用 L2 的提醒窗（同口径） |
 | 21_PassphraseSheet | 口令输入半模态 |
@@ -49,19 +48,16 @@
 | 32_About | 关于验证器 |
 | 33_PrivacyPolicy | 隐私政策正文 |
 | 34_ExportAuditLog | 导出留痕（只增不删，随系统云备份同步） |
-| 35_LockedTierDetail | 高敏条目在 L2 未解锁时的详情：码区锁定占位 + 输入口令解锁 |
 | 36_L2ChangePassphrase | 修改隐私口令（当前口令 + 新口令 + 确认 + 知晓勾选） |
-| 37_L2NeedsEnable | 详情页开高敏但 L2 未启用 → 引导去启用 |
-| 38_TierOffConfirm | 关闭某条高敏（降级为 L1 前确认） |
 
 ## 关键规则（本稿已画进图里）
 
 - **列表默认隐藏码**；「+」菜单里「显示一次性密码」开关打开后列表才显示全部码；码与倒计时环在账号信息下一行，同一 Panel。
-- **详情页**只保留高敏开关 + 删除，不显示算法/位数/周期。
+- **详情页**无高敏开关（高敏已取消），不显示算法/位数/周期，只保留验证码区域与删除。
 - **手动排序（A9）**：Vault 顶栏排序图标 → 40_SortMode（拖动把手、长按拖动、右上「完成」），顺序写入 sort_order。
 - **L2 口令规则（A10）**：强制至少 10 位 + 简单弱口令检测（如 1234567890、全同字符会被拒绝）。
 - **V1 不做合并（A4）**：数据对照只有「保持本机 / 用云端覆盖」；设计文档 §10 合并规则删除。
-- **高敏 = tier=2 = L2 二次加密**；开启入口（详情页开关、设置页启用 L2）都先弹提醒窗（备份恢复时口令遗失无法恢复该条 2FA 数据；恢复码可代替；均遗失则永久无法恢复）。
+- **L2 = 整库云端备份加密**（D39）：全库 L2 或全库 L1，二选一；不再有高敏/tier/单条加密。启用 L2 仍弹提醒窗（恢复备份时口令遗失无法恢复云端备份；恢复码可代替；均遗失则永久无法恢复）。本地看码不受 L2 影响。
 - **云备份**：登录华为账号后可**手动**上传；从不自动上传；上传前检查云端，已有备份必须确认**覆盖**（仅一份实体）；仅当本机为空且已登录时自动下载恢复。
 - **系统云备份**：只同步导出留痕（不含验证码与密钥）；BackupExtensionAbility 仅打包留痕目录。
 - **导出留痕**：每次生成转移二维码记录一条，应用内不可删除，随系统云备份同步（34）。
@@ -86,9 +82,9 @@
 ```bash
 python3 design/build_ui.py
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  run design/scripts/screens.json --out design/figcraft/Anchorlaw-Authenticator-v0.18.figcraft
+  run design/scripts/screens.json --out design/figcraft/Anchorlaw-Authenticator-v0.19.figcraft
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/Anchorlaw-Authenticator-v0.18.figcraft
+  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/Anchorlaw-Authenticator-v0.19.figcraft
 ```
 
 ## 设计 token
