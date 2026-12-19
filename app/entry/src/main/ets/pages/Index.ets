@@ -194,6 +194,7 @@ struct Index {
     }
     this.vaultId = await this.store.getOrCreateVaultId();
     this.deviceId = await this.store.getOrCreateDeviceId();
+    this.cloudSpaceHas = hasCloudSpaceBackup(getContext(this) as common.UIAbilityContext);
     if (this.keys !== null) {
       this.l2 = new L2Service(getContext(this) as common.UIAbilityContext, this.keys, this.vaultId);
       try {
