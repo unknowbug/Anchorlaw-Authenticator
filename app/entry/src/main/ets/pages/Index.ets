@@ -67,6 +67,7 @@ struct Index {
   @State l2NewPass: string = '';
   @State l2RecoveryInput: string = '';
   @State cloudL2Pending: boolean = false;
+  @State antiPeepEnabled: boolean = false;
   @State fAlgorithm: OtpAlgorithm = 'SHA1';
   @State fDigits: number = 6;
   @State fPeriod: string = '30';
@@ -89,6 +90,7 @@ struct Index {
     this.keys = new KeyManager(ctx);
     this.store = new VaultStore(ctx, this.keys);
     this.boot();
+    setTimeout(() => { if (this.locked) this.startAuth(); }, 300);
   }
 
   aboutToDisappear(): void {
@@ -552,7 +554,7 @@ struct Index {
       return;
     }
     await this.loadVaultData();
-    await this.antiPeep.start((hidden: boolean) => { this.antiPeepHidden = hidden; });
+    this.antiPeepEnabled = await this.antiPeep.start((hidden: boolean) => { this.antiPeepHidden = hidden; });
     await this.superPriv.start((on: boolean) => { this.superPrivacyOn = on; });
     await this.checkCloudOnUnlock();
   }
@@ -701,6 +703,8 @@ struct Index {
       if (this.gateError.length > 0) {
         Text(this.gateError).fontSize(13).fontColor('#E84026').margin({ top: 16 })
       }
+      Button('重新检测认证方式').backgroundColor(Color.Transparent).fontColor('#0A59F7')
+        .margin({ top: 8 }).onClick(() => { this.startAuth(); })
     }
     .width('100%').height('100%').justifyContent(FlexAlign.Center).backgroundColor('#F1F3F5')
   }
@@ -945,6 +949,8 @@ struct Index {
           .onClick(() => { this.buildTransfer(); })
         Button('云备份（开发模拟）').width('100%').height(48).margin({ top: 4 })
           .onClick(() => { this.page = 'backup'; this.refreshBackupMeta(); })
+        Button('关于与隐私政策').width('100%').height(48).margin({ top: 4 })
+          .onClick(() => { this.page = 'about'; })
         Button('清空本机数据').width('100%').height(48).margin({ top: 4 }).backgroundColor('#FFFFFF').fontColor('#E84026')
           .onClick(() => {
             AlertDialog.show({
@@ -1287,6 +1293,33 @@ struct Index {
   }
 
   @Builder
+  aboutView() {
+    Column() {
+      Row() {
+        Button('‹ 返回').backgroundColor(Color.Transparent).fontColor('#182431')
+          .onClick(() => { this.page = 'settings'; })
+        Text('关于与隐私政策').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 })
+      }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
+      Scroll() {
+        Column() {
+          Text('AA验证器 · Anchorlaw-Authenticator').fontSize(17).fontWeight(FontWeight.Medium).fontColor('#182431')
+          Text('版本 1.0.0').fontSize(12).fontColor('#8A9099').margin({ top: 4, bottom: 16 })
+          Text('本机数据').fontSize(14).fontWeight(FontWeight.Medium).fontColor('#182431')
+          Text('验证码密钥加密保存在本机；不收集使用行为分析，不做广告追踪。').fontSize(12).fontColor('#5E6670').margin({ bottom: 12 })
+          Text('华为账号云备份').fontSize(14).fontWeight(FontWeight.Medium).fontColor('#182431')
+          Text('只在你手动点击「上传备份」时写入你的华为账号云空间。L1：密钥由服务端托管（服务端原则上可解密）；L2：整份云端备份用隐私口令再加密，服务端无法解密。').fontSize(12).fontColor('#5E6670').margin({ bottom: 12 })
+          Text('系统云备份').fontSize(14).fontWeight(FontWeight.Medium).fontColor('#182431')
+          Text('只同步导出留痕，不含验证码与密钥。').fontSize(12).fontColor('#5E6670').margin({ bottom: 12 })
+          Text('权限').fontSize(14).fontWeight(FontWeight.Medium).fontColor('#182431')
+          Text('PRIVACY_WINDOW（防截屏）；INTERNET / GET_NETWORK_INFO（云备份）。不使用相机权限，扫码由系统扫码界面完成。').fontSize(12).fontColor('#5E6670').margin({ bottom: 12 })
+          Text('剪贴板').fontSize(14).fontWeight(FontWeight.Medium).fontColor('#182431')
+          Text('复制验证码后 30 秒比对内容后主动清空；不写日志。').fontSize(12).fontColor('#5E6670')
+        }.width('100%').alignItems(HorizontalAlign.Start).padding(16)
+      }.layoutWeight(1)
+    }.width('100%').height('100%').backgroundColor('#F1F3F5')
+  }
+
+  @Builder
   l2View() {
     Column() {
       Row() {
@@ -1383,6 +1416,9 @@ struct Index {
         }.layoutWeight(1).justifyContent(FlexAlign.Center)
       } else {
         Column() {
+          if (this.antiPeepEnabled) {
+            Text('防窥保护已开启').fontSize(12).fontColor('#0A59F7').margin({ bottom: 8 })
+          }
           Text('用新设备扫描下方二维码').fontSize(13).fontColor('#5E6670')
           QRCode(this.transferUris[this.transferIdx]).width(220).height(220).margin({ top: 16 })
           Text('第 ' + (this.transferIdx + 1).toString() + ' / ' + this.transferUris.length.toString() + ' 个二维码 · 共 ' + this.items.length.toString() + ' 个条目')
@@ -1420,6 +1456,8 @@ struct Index {
           this.backupView()
         } else if (this.page === 'otpQr') {
           this.otpQrView()
+        } else if (this.page === 'about') {
+          this.aboutView()
         } else {
           this.settingsView()
         }
