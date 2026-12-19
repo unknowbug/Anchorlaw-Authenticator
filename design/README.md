@@ -1,4 +1,4 @@
-# UI 设计稿 v0.2（FigCraft）
+# UI 设计稿 v0.3（FigCraft）
 
 锚点：主界面沿用微软验证器（Microsoft Authenticator）的卡片列表骨架，配色/圆角/字重按本项目 token（鸿蒙蓝 #0A59F7）调整。
 
@@ -6,7 +6,7 @@
 
 | 路径 | 说明 |
 |---|---|
-| `figcraft/AA-Authenticator-v0.2.figcraft` | 设计源文件（14 个画板，可用 FigCraft 桌面端打开继续编辑） |
+| `figcraft/AA-Authenticator-v0.3.figcraft` | 设计源文件（14 个画板，可用 FigCraft 桌面端打开继续编辑） |
 | `scripts/screens.json` | FigCraft 命令脚本（由 `build_ui.py` 生成） |
 | `build_ui.py` | 生成器：改布局/文案后重跑即可 |
 | `exports/*.png` | 每个画板一张 360×800 渲染图 |
@@ -19,7 +19,7 @@
 | 01_Gate | 门控锁屏（系统认证入口） |
 | 02_Vault | 验证码列表（主界面，**默认：只显示账号信息，不显示码**） |
 | 03_Vault_Empty | 空态 |
-| 04_Detail | 条目详情（点条目后才显示大码 + 倒计时环） |
+| 04_Detail | 条目详情（点条目后才显示大码 + 倒计时环；不再显示算法/位数/周期，仅保留高敏开关） |
 | 05_PlusMenu | 右上「+」弹出菜单：扫描二维码 / 手动输入密钥 / 从相册选择 / **显示一次性密码（开关，默认关）** |
 | 06_Vault_ShowCodes | 「显示一次性密码」打开后的列表：码与倒计时环在账号信息的下一行，同一张 Panel 内 |
 | 07_ManualAdd | 手动输入密钥（高级项展开） |
@@ -42,9 +42,9 @@
 ```bash
 python3 design/build_ui.py
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  run design/scripts/screens.json --out design/figcraft/AA-Authenticator-v0.2.figcraft
+  run design/scripts/screens.json --out design/figcraft/AA-Authenticator-v0.3.figcraft
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/AA-Authenticator-v0.2.figcraft
+  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/AA-Authenticator-v0.3.figcraft
 ```
 
 ## 设计 token（本稿采用）

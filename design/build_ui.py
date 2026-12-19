@@ -394,23 +394,14 @@ def screen_detail(p):
     ch.append(T(0, 288, "me@x.com", 14, p["t2"], w=W, align="center"))
     ch.append(T(0, 318, "123 456", 54, p["t1"], weight=FONT_SEMI, fam=MONO, w=W, align="center"))
     ch.append(T(0, 388, "点击复制验证码", 12, p["t3"], w=W, align="center"))
-    # info card
+    # 高敏开关卡片（详情页不再展示算法/位数/周期）
     cy = 440
-    ch.append(R(16, cy, W - 32, 172, p["surface"], r=18))
-    rows = [("算法", "SHA1"), ("位数", "6"), ("周期", "30 秒")]
-    yy = cy + 18
-    for k, v in rows:
-        ch.append(T(32, yy, k, 14, p["t2"]))
-        ch.append(T(200, yy, v, 14, p["t1"], w=128, align="right"))
-        yy += 38
-        ch.append(R(32, yy - 10, W - 64, 0.5, p["divider"]))
-    ch.append(T(32, yy + 2, "高敏（二级加密）", 14, p["t2"]))
-    # switch off
-    ch.append(R(W - 32 - 46, yy - 2, 44, 26, p["divider"], r=13))
-    ch.append(E(W - 32 - 24, yy + 2, 22, 22, fill=p["surface"]))
+    ch.append(R(16, cy, W - 32, 64, p["surface"], r=18))
+    ch.append(T(32, cy + 22, "高敏（二级加密）", 14, p["t2"]))
+    ch += switch(p, W - 32 - 46, cy + 19, on=False)
     # danger button
-    ch.append(R(16, cy + 196, W - 32, 48, p["surface"], r=18))
-    ch.append(T(0, cy + 208, "删除条目", 15, p["danger"], w=W, align="center"))
+    ch.append(R(16, cy + 80, W - 32, 48, p["surface"], r=18))
+    ch.append(T(0, cy + 92, "删除条目", 15, p["danger"], w=W, align="center"))
     return ch
 
 

@@ -26,3 +26,9 @@ entries:
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.2：默认隐藏码、+菜单显示一次性密码开关、显示码时码与倒计时在账号信息下一行（同一 Panel）'
+  - id: 'ui-design:mockups-v0.3'
+    path: '../../design/README.md'
+    kind: mockup
+    status: draft
+    target_module: unassigned
+    note: 'UI 稿 v0.3：详情页移除算法/位数/周期三行，仅保留高敏开关'
