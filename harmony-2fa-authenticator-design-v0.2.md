@@ -11,7 +11,7 @@
 1. **TOTP 验证器**：扫码 / 手动添加、6/8 位、SHA1/SHA256/SHA512、周期 15–120 秒（默认 30）、倒计时、复制。
 2. **启动门控**：每次进入 App 通过系统认证（人脸/指纹/PIN）；PIN 永远保底；人脸只接受 ATL4。认证界面由系统 UserAuthenticationKit 弹出，App 不自绘。
 3. **云备份（华为账号）**：
-   - **L1**（默认）：华为账号 + 服务端托管 DEK，无需口令；
+   - **L1**（默认）：华为账号 + 服务端托管 L1 备份密钥（backup_dek_L1），无需口令；
    - **L2**（可选）：对整个云端备份再加一层「隐私口令」加密（整库 L2 或全库 L1，二选一，不做部分）；
    - 只保留**一份**云端备份实体；从不自动上传；上传前检查已有备份 → 确认覆盖；仅当本机 0 条且已登录时自动下载恢复。
 4. **迁移**：只走二维码（Google 兼容 `otpauth-migration://` 批量码 + 单条 `otpauth://`），无本地文件导出。
@@ -27,7 +27,8 @@
 
 | 术语 | 含义 |
 |---|---|
-| DEK | 数据加密密钥（32B，AES-256-GCM）；本机由 HUKS 包裹；L1 由服务端按华为账号托管 |
+| local_dek | 本机数据加密密钥（32B）：本机初始化时生成（不依赖登录），由 HUKS `vault_key` 包裹；只加密本机条目 |
+| backup_dek_L1 | L1 云备份密钥（32B）：服务端 KMS 按 openid 托管/生成；只加密 L1 云备份 body（经 HKDF 派生每次上传子密钥） |
 | L2_DEK | L2 备份用的独立 32B 密钥，由口令派生 KEK 包裹 |
 | KEK | 口令派生密钥（PBKDF2-HMAC-SHA256，salt 16B，iter ≥ 600000） |
 | 恢复码 | 16 字节随机（32 hex，一次性展示），用于找回 L2 |
@@ -43,7 +44,7 @@ ArkUI 层：GatePage / VaultPage（Tab 0）/ SettingsPage（Tab 1）/
           L2 相关页 / 备份相关页 / 转移账户页 / 关于 / 隐私政策 / 导出留痕
 应用服务（纯逻辑）：
   AuthGate（UserAuthenticationKit）、TotpEngine（RFC 6238/4226）、
-  VaultStore（RelationalStore 加密记录）、KeyManager（HUKS / DEK / L2_DEK / KEK）、
+  VaultStore（RelationalStore 加密记录）、KeyManager（HUKS / local_dek / backup_dek_L1 / L2_DEK / KEK）、
   BackupService（单实体云备份、L1/L2）、AccountService（Account Kit + 后端会话）、
   MigrationCodec（otpauth-migration / otpauth）、TransferQrGuard（隐私模式/防窥/PIN 门禁）、
   ExportAuditLog（append-only，随系统云备份同步）、SystemPrivacy（窗口隐私/防窥/超级隐私/剪贴板）
@@ -58,7 +59,7 @@ ArkUI 层：GatePage / VaultPage（Tab 0）/ SettingsPage（Tab 1）/
 |---|---|---|
 | id | TEXT PK | UUID |
 | issuer / account | TEXT | 发行方 / 账号（加密存储，列表解密显示） |
-| secret_cipher | BLOB | 用 DEK 的 AES-256-GCM 密文 |
+| secret_cipher | BLOB | 用 local_dek 的 AES-256-GCM 密文 |
 | algorithm | TEXT | SHA1（默认）/ SHA256 / SHA512 |
 | digits | INTEGER | 6 / 8 |
 | period | INTEGER | 15–120，默认 30 |
@@ -68,20 +69,20 @@ ArkUI 层：GatePage / VaultPage（Tab 0）/ SettingsPage（Tab 1）/
 （移除 `tier`、`status`、`rev`：无高敏、无墓碑、无合并。）
 
 ### 4.2 本地密钥/状态（Preferences + HUKS）
-`vault_dek_wrapped`（HUKS `vault_key` 包裹 DEK）、`gate_last_ok_at`、`device_id`、`last_account_openid`、`last_backup_at`、`l2_salt` / `l2_iter` / `l2_wrapped_dek` / `l2_verifier` / `recovery_wrapped`、`免重复认证` 设置、`显示一次性密码` 开关（**不持久化**，锁定复位）。
+`local_dek_wrapped`（HUKS `vault_key` 包裹 local_dek）、`gate_last_ok_at`、`device_id`、`last_account_openid`、`last_backup_at`、`l2_salt` / `l2_iter` / `l2_wrapped_dek` / `l2_verifier` / `recovery_wrapped`、`免重复认证` 设置、`显示一次性密码` 开关（**不持久化**，锁定复位）。
 
 ## 5. 启动门控（AuthGate）
 - 进入页面检查认证能力并自动 start 一次；失败/取消不自动重试。
 - authType 集合：FACE 仅当 enrolled 且 `getAvailableStatus(FACE, ATL4)==SUCCESS`；FINGERPRINT enrolled 即可；**PIN 恒加**。
-- 认证成功 → authToken → HUKS 解 `vault_dek_wrapped` → 解密条目 → 进入主界面。
+- 认证成功 → authToken → HUKS 解 `local_dek_wrapped` → 解密条目 → 进入主界面。
 - 退后台 / 超时 / 手动锁定 → 清栈 → 清内存密钥/解密条目 → LOCKED → GatePage；隐私覆盖层先盖。
 - 免重复认证：默认关闭（0 秒），可选 15/30/60 秒。
 - 设备不支持 ATL4 人脸：不显示人脸选项，**不显示任何设备能力兼容提示**。
 - 认证弹窗是系统 UI（UserAuthenticationKit），WidgetParam 只能配 title/navigationButtonText。
 
 ## 6. 本地加密与密钥层次
-- 本机条目：AES-256-GCM(DEK)，每份数据独立 12B nonce，16B tag；AAD 含 item id / vault_id。
-- `vault_key`（HUKS，AES-256-GCM + 用户认证访问控制）：包裹 DEK；authToken 仅作 HUKS 放行凭据。
+- 本机条目：AES-256-GCM(local_dek)，每份数据独立 12B nonce，16B tag；AAD 含 item id / vault_id。
+- `vault_key`（HUKS，AES-256-GCM + 用户认证访问控制）：包裹 local_dek；authToken 仅作 HUKS 放行凭据。
 - L2（整库云备份）：见 §7 与备份协议。
 - 口令规则：≥10 位 + 简单弱口令检测（全同字符、连续数字/字母、常见口令拒绝）。
 - 剪贴板：复制 TOTP 码后 30 秒调用系统剪贴板 `clearDataSync()` 清空（先确认仍是本应用写入内容）。
@@ -90,7 +91,7 @@ ArkUI 层：GatePage / VaultPage（Tab 0）/ SettingsPage（Tab 1）/
 
 | | L1（L2 关闭） | L2（L2 开启） |
 |---|---|---|
-| 云端内容 | 全部条目，DEK 加密，DEK 服务端 KMS 托管 | 全部条目，L2_DEK 加密；L2_DEK 由 KEK(口令) 包裹 |
+| 云端内容 | 全部条目，backup_dek_L1（HKDF 每次上转子密钥）加密，服务端 KMS 托管 | 全部条目，L2_DEK（HKDF 每次上转子密钥）加密；L2_DEK 由 KEK(口令) 包裹 |
 | 上传 | 手动；需要会话 | 手动；需口令解锁（会话内缓存，锁屏/退后台失效） |
 | 恢复 | 登录即可 | 需口令（或恢复码） |
 | 服务端 | 原则上可解密（隐私政策明示） | 无法解密 |
@@ -102,14 +103,14 @@ ArkUI 层：GatePage / VaultPage（Tab 0）/ SettingsPage（Tab 1）/
 - 账号绑定：记录 `last_account_openid`；换账号上传需二次确认，默认取消；退出登录不删除云端备份。
 - L2 启用：20 确认 → 设口令 → 10 恢复码一次性展示（可截屏、独立整页）→ 完成。修改：36。关闭：29 确认 + 口令 → 之后上传走 L1；现有 L2 备份在下次覆盖前仍需口令；恢复码作废。
 - 服务端校验 HUKS 密钥证明（证书链 + 一次性 challenge + 应用 ID）。
-- 详细信息（容器格式、AAD、API、错误码、验收）见 `backup-protocol-v0.1.md`。
+- 详细信息（容器格式、AAD、API、错误码、验收）见 `backup-protocol-v0.2.md`。
 
 ## 8. 迁移（二维码）
 - 批量码：Google 兼容 `otpauth-migration://offline?data=<urlencoded base64(protobuf)>`，每码 ≤10 条分批；TOTP、6/8 位、SHA1/256/512；period 无字段（Google 侧按 30s，页内提示核对）。
 - 单条码：`otpauth://totp/...`（给微软等）。
 - 生成前强制**系统 PIN**；显示前 `setWindowPrivacyMode(true)` 成功后才渲染；订阅 dlpAntiPeep（窥视 → 蒙层「二维码已隐藏，请确认安全后再查看。」）；**不做 30 秒自动关闭**；离开/切后台/锁屏即清除；不落盘、不进剪贴板、不写日志；每次生成记导出留痕。
 - 导入：扫码/相册 → 解析（限长、严格校验、跳过不支持的 HOTP/MD5/非 6/8 位并计数）→ 17 预览 → 确认写入；不查重；失败 → 48。
-- 详见 `migration-format-v0.1.md`。
+- 详见 `migration-format-v0.2.md`。
 
 ## 9. 安全特性
 | 能力 | 用法 |

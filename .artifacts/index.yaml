@@ -8,50 +8,44 @@ entries:
     status: draft
     target_module: unassigned
     note: 'UI 设计规范 v0.1（技术文档，首版草案，待人类对齐确认）'
-  - id: 'ui-design:judge-review-001'
-    path: '../.investigations/ui-design-alignment/review-001.md'
-    kind: review
-    status: draft
-    target_module: unassigned
-    note: '隔离 Judge 对 UI 规范 v0.1 的审查意见'
   - id: 'ui-design:mockups-v0.1'
-    path: '../../design/README.md'
+    path: '../design/README.md'
     kind: mockup
     status: draft
     target_module: unassigned
     note: 'FigCraft UI 线框稿 v0.1（12 画板），源文件 design/figcraft/AA-Authenticator-v0.1.figcraft'
   - id: 'ui-design:mockups-v0.2'
-    path: '../../design/README.md'
+    path: '../design/README.md'
     kind: mockup
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.2：默认隐藏码、+菜单显示一次性密码开关、显示码时码与倒计时在账号信息下一行（同一 Panel）'
   - id: 'ui-design:mockups-v0.3'
-    path: '../../design/README.md'
+    path: '../design/README.md'
     kind: mockup
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.3：详情页移除算法/位数/周期三行，仅保留高敏开关'
   - id: 'ui-design:mockups-v0.4'
-    path: '../../design/README.md'
+    path: '../design/README.md'
     kind: mockup
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.4：新增开启高敏（二级加密）不可逆提醒窗（15_TierConfirm）'
   - id: 'ui-design:mockups-v0.5'
-    path: '../../design/README.md'
+    path: '../design/README.md'
     kind: mockup
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.5：高敏提醒窗与 L2/恢复码文案改为备份恢复口径（口令遗失无法恢复该条 2FA 数据）'
   - id: 'ui-design:mockups-v0.6'
-    path: '../../design/README.md'
+    path: '../design/README.md'
     kind: mockup
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.6：新增 L2 状态页（16）与设置页启用 L2 提醒窗（17）'
   - id: 'ui-design:mockups-v0.8'
-    path: '../../design/README.md'
+    path: '../design/README.md'
     kind: mockup
     status: draft
     target_module: unassigned
@@ -63,19 +57,19 @@ entries:
     target_module: unassigned
     note: '转移二维码 + 云备份安全审查：格式时效（otp_export 2024-01-16 / otpa 2026-11-02）、威胁对策、HarmonyOS setWindowPrivacyMode 实现要点与验收清单'
   - id: 'ui-design:mockups-v0.9'
-    path: '../../design/README.md'
+    path: '../design/README.md'
     kind: mockup
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.9：移除「空库时自动恢复」行；新增本机/云端数据对照提醒窗（24）与云端恢复覆盖确认（25）'
   - id: 'ui-design:mockups-v0.10'
-    path: '../../design/README.md'
+    path: '../design/README.md'
     kind: mockup
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.10：备份页去掉「自动上传：从不」行（不可选，仅写在下方说明）'
   - id: 'ui-design:mockups-v0.11'
-    path: '../../design/README.md'
+    path: '../design/README.md'
     kind: mockup
     status: draft
     target_module: unassigned
@@ -87,7 +81,7 @@ entries:
     target_module: unassigned
     note: 'HarmonyOS 安全能力清点：可直接采用 / 可选 / 不采用（含 setWindowPrivacyMode、dlpAntiPeep、superPrivacyMode、ASSET、HUKS、SafetyDetect 等）'
   - id: 'ui-design:mockups-v0.12'
-    path: '../../design/README.md'
+    path: '../design/README.md'
     kind: mockup
     status: draft
     target_module: unassigned
@@ -105,49 +99,49 @@ entries:
     target_module: unassigned
     note: 'UI 设计规范 v0.2：按产品讨论全部结论重写（取代 ui-design-v0.1.md）'
   - id: 'ui-design:mockups-v0.13'
-    path: '../../design/README.md'
+    path: '../design/README.md'
     kind: mockup
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.13：补 P0 画板 28-34（L2 已启用/关闭确认、恢复码输入、不兼容提示、关于、隐私政策、导出留痕）；34 画板'
   - id: 'ui-design:mockups-v0.14'
-    path: '../../design/README.md'
+    path: '../design/README.md'
     kind: mockup
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.14：修正防窥蒙层文案；恢复码页允许截屏（独立整页）；补 L2 相关画板 35-39（锁定高敏详情、改口令、需启用L2、关高敏确认、无ATL4人脸门控）'
   - id: 'ui-design:mockups-v0.15'
-    path: '../../design/README.md'
+    path: '../design/README.md'
     kind: mockup
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.15：二维码页加核对提示；删除 31/39 画板；Settings 加中性建议；37 画板'
   - id: 'ui-design:mockups-v0.16'
-    path: '../../design/README.md'
+    path: '../design/README.md'
     kind: mockup
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.16：Settings 建议文案补充超级隐私模式导致相机/扫码不可用；记录 UserAuthenticationKit 系统弹窗口径（D32/D33）'
   - id: 'ui-design:mockups-v0.17'
-    path: '../../design/README.md'
+    path: '../design/README.md'
     kind: mockup
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.17：删除 Gate 页底部 PIN/ATL4 说明文案'
   - id: 'ui-design:mockups-v0.18'
-    path: '../../design/README.md'
+    path: '../design/README.md'
     kind: mockup
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.18：手动排序入口与 40_SortMode；L2 口令 ≥10 位 + 弱口令检测；中文名 AA验证器；V1 不做合并'
   - id: 'ui-design:mockups-v0.19'
-    path: '../../design/README.md'
+    path: '../design/README.md'
     kind: mockup
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.19：取消高敏设计（删 18/35/37/38），L2 简化为整库云端备份加密；34 画板'
   - id: 'ui-design:mockups-v0.20'
-    path: '../../design/README.md'
+    path: '../design/README.md'
     kind: mockup
     status: draft
     target_module: unassigned
@@ -159,19 +153,19 @@ entries:
     target_module: unassigned
     note: '补充 §7：普通应用无法阻止系统设置清除数据/卸载；仅 MDM/系统特权可用；产品靠云备份恢复'
   - id: 'ui-design:mockups-v0.21'
-    path: '../../design/README.md'
+    path: '../design/README.md'
     kind: mockup
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.21：删除条目移至详情「⋯」→条目设置次级页（44）；删除仅二次确认不做系统认证；38 画板'
   - id: 'ui-design:mockups-v0.22'
-    path: '../../design/README.md'
+    path: '../design/README.md'
     kind: mockup
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.22：清空本机数据改为仅二次确认（无系统认证）；系统认证只保留给云端操作'
   - id: 'ui-design:mockups-v0.23'
-    path: '../../design/README.md'
+    path: '../design/README.md'
     kind: mockup
     status: draft
     target_module: unassigned
@@ -189,8 +183,32 @@ entries:
     target_module: unassigned
     note: '迁移二维码格式规范（草案）：Google migration 编解码、单条 otpauth://、真机验证清单'
   - id: 'design:system-design-v0.2'
-    path: '../../harmony-2fa-authenticator-design-v0.2.md'
+    path: '../harmony-2fa-authenticator-design-v0.2.md'
     kind: spec
     status: draft
     target_module: unassigned
     note: '系统设计文档 v0.2（同步 D1–D45 决策，取代 v0.1）'
+  - id: 'ui-design:ui-design-v0.3'
+    path: 'ui-design/ui-design-v0.3.md'
+    kind: spec
+    status: draft
+    target_module: unassigned
+    note: 'UI 设计规范 v0.3（处理 review-002 B1-B5；源画板 v0.24 / 42 画板）'
+  - id: 'impl-spec:backup-protocol-v0.2'
+    path: 'impl-spec/backup-protocol-v0.2.md'
+    kind: spec
+    status: draft
+    target_module: unassigned
+    note: '云备份协议 v0.2（处理 review-002 B6-B8 / S1-S9 / S15-S18）'
+  - id: 'impl-spec:migration-format-v0.2'
+    path: 'impl-spec/migration-format-v0.2.md'
+    kind: spec
+    status: draft
+    target_module: unassigned
+    note: '迁移二维码格式规范 v0.2（处理 review-002 S10-S12 等）'
+  - id: 'ui-design:judge-review-002'
+    path: '../.investigations/ui-design-alignment/review-002.md'
+    kind: review
+    status: draft
+    target_module: unassigned
+    note: '隔离 Judge 首轮审查意见（8 blocking / 20 should-fix）'

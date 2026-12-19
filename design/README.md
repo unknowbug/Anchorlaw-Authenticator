@@ -1,4 +1,4 @@
-# UI 设计稿 v0.23（FigCraft）
+# UI 设计稿 v0.24（FigCraft）
 
 产品英文名：**Anchorlaw-Authenticator**（中文暂用「AA验证器」）。主界面沿用微软验证器的卡片列表骨架，配色为项目 token（鸿蒙蓝 #0A59F7）。
 
@@ -6,7 +6,7 @@
 
 | 路径 | 说明 |
 |---|---|
-| `figcraft/Anchorlaw-Authenticator-v0.23.figcraft` | 设计源文件（42 个画板，可在 FigCraft 桌面端打开继续编辑；副本在 ~/Documents/） |
+| `figcraft/Anchorlaw-Authenticator-v0.24.figcraft` | 设计源文件（42 个画板，可在 FigCraft 桌面端打开继续编辑；副本在 ~/Documents/） |
 | `scripts/screens.json` | FigCraft 命令脚本（由 `build_ui.py` 生成） |
 | `build_ui.py` | 生成器：改布局/文案后重跑 |
 | `exports/*.png` | 每个画板一张 360×800 渲染图 |
@@ -25,7 +25,7 @@
 | 07_ManualAdd | 手动输入（位数只有 6 / 8） |
 | 08_Settings | 设置（Tab 1） |
 | 09_L2_Setup | 设置隐私口令（L2，带知晓勾选框） |
-| 10_RecoveryCode | 恢复码（仅显示一次） |
+| 10_RecoveryCode | 恢复码（仅显示一次；允许截屏；无复制按钮） |
 | 11_Backup_LoggedOut | 备份与恢复 · 未登录华为账号 |
 | 12_Backup_LoggedIn | 备份与恢复 · 已登录无备份（手动「上传备份」；从不自动上传） |
 | 13_Backup_Overwrite | 服务器上已存在备份 → 警告 + 「覆盖上传」确认（只允许一份实体） |
@@ -86,9 +86,9 @@
 ```bash
 python3 design/build_ui.py
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  run design/scripts/screens.json --out design/figcraft/Anchorlaw-Authenticator-v0.23.figcraft
+  run design/scripts/screens.json --out design/figcraft/Anchorlaw-Authenticator-v0.24.figcraft
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/Anchorlaw-Authenticator-v0.23.figcraft
+  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/Anchorlaw-Authenticator-v0.24.figcraft
 ```
 
 ## 设计 token

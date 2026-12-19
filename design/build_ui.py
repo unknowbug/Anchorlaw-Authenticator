@@ -611,7 +611,6 @@ def screen_recovery(p):
     ch.append(R(24, 178, W - 48, 148, p["surface"], r=18))
     ch.append(T(24, 214, "3F2A 9C1B 77E0 45D8", 21, p["t1"], fam=MONO, weight=FONT_SEMI, w=W - 48, align="center", ls=1))
     ch.append(T(24, 254, "B1C4 0A99 F3D2 6E71", 21, p["t1"], fam=MONO, weight=FONT_SEMI, w=W - 48, align="center", ls=1))
-    ch.append(T(0, 352, "复制恢复码", 14, p["brand"], w=W, align="center"))
     ch.append(R(20, 410, 20, 20, "#00000000", r=5, stroke=p["t3"], sw=1.6))
     ch.append(T(50, 412, "我已抄写并妥善保存", 14, p["t1"]))
     ch.append(R(16, 724, W - 32, 48, p["brand"], r=24))
