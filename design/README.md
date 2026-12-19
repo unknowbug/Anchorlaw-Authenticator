@@ -1,4 +1,4 @@
-# UI 设计稿 v0.8（FigCraft）
+# UI 设计稿 v0.9（FigCraft）
 
 产品英文名：**Anchorlaw-Authenticator**（中文暂用「AA 验证器」）。主界面沿用微软验证器的卡片列表骨架，配色为项目 token（鸿蒙蓝 #0A59F7）。
 
@@ -6,7 +6,7 @@
 
 | 路径 | 说明 |
 |---|---|
-| `figcraft/Anchorlaw-Authenticator-v0.8.figcraft` | 设计源文件（23 个画板，可在 FigCraft 桌面端打开继续编辑；副本在 ~/Documents/） |
+| `figcraft/Anchorlaw-Authenticator-v0.9.figcraft` | 设计源文件（25 个画板，可在 FigCraft 桌面端打开继续编辑；副本在 ~/Documents/） |
 | `scripts/screens.json` | FigCraft 命令脚本（由 `build_ui.py` 生成） |
 | `build_ui.py` | 生成器：改布局/文案后重跑 |
 | `exports/*.png` | 每个画板一张 360×800 渲染图 |
@@ -39,6 +39,8 @@
 | 21_PassphraseSheet | 口令输入半模态 |
 | 22_Vault_Dark | 主界面深色（默认隐藏码） |
 | 23_Vault_Dark_ShowCodes | 主界面深色（显示码模式） |
+| 24_DataConflict | 登录后本机有条目 + 云端有备份：数据对照提醒窗（不会自动合并/覆盖；保持本机 / 用云端覆盖） |
+| 25_CloudRestoreConfirm | 从云端恢复覆盖本机的二次确认（列出将被替换的条目数与时间） |
 
 ## 关键规则（本稿已画进图里）
 
@@ -46,6 +48,7 @@
 - **详情页**只保留高敏开关 + 删除，不显示算法/位数/周期。
 - **高敏 = tier=2 = L2 二次加密**；开启入口（详情页开关、设置页启用 L2）都先弹提醒窗（备份恢复时口令遗失无法恢复该条 2FA 数据；恢复码可代替；均遗失则永久无法恢复）。
 - **云备份**：登录华为账号后可**手动**上传；从不自动上传；上传前检查云端，已有备份必须确认**覆盖**（仅一份实体）；仅当本机为空且已登录时自动下载恢复。
+- **本机有数据 + 云端有备份**：不自动下载/合并；登录后弹出数据对照提醒窗（本机 N 条 / 云端 M 条 + 备份时间）→ 保持本机（默认）或 用云端覆盖（二次确认，说明会删除本机 N 条）。备份页改为「数据情况」：本机条目 / 云端备份 / 上次备份。
 - **迁移**：Google 兼容迁移二维码（otpauth-migration）+ 单条 otpauth://；V1 不做本地文件导出导入。
 - **二维码展示页**：强制系统 PIN 认证后才生成；`setWindowPrivacyMode(true)`（需 `ohos.permission.PRIVACY_WINDOW`）成功后才渲染；30 秒倒计时自动关闭；离开/切后台立即失效；不落盘、不进剪贴板、不写日志。
 
@@ -56,9 +59,9 @@
 ```bash
 python3 design/build_ui.py
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  run design/scripts/screens.json --out design/figcraft/Anchorlaw-Authenticator-v0.8.figcraft
+  run design/scripts/screens.json --out design/figcraft/Anchorlaw-Authenticator-v0.9.figcraft
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/Anchorlaw-Authenticator-v0.8.figcraft
+  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/Anchorlaw-Authenticator-v0.9.figcraft
 ```
 
 ## 设计 token

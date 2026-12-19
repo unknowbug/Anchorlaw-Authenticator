@@ -62,3 +62,9 @@ entries:
     status: draft
     target_module: unassigned
     note: '转移二维码 + 云备份安全审查：格式时效（otp_export 2024-01-16 / otpa 2026-11-02）、威胁对策、HarmonyOS setWindowPrivacyMode 实现要点与验收清单'
+  - id: 'ui-design:mockups-v0.9'
+    path: '../../design/README.md'
+    kind: mockup
+    status: draft
+    target_module: unassigned
+    note: 'UI 稿 v0.9：移除「空库时自动恢复」行；新增本机/云端数据对照提醒窗（24）与云端恢复覆盖确认（25）'

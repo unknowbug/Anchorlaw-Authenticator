@@ -650,10 +650,10 @@ def screen_backup_logged_out(p):
     ch.append(R(32, 204, W - 64, 40, p["brand"], r=20))
     ch.append(T(32, 215, "登录华为账号", 14, p["on_brand"], weight=FONT_SEMI, w=W - 64, align="center"))
     ch.append(T(20, 300, "云端备份", 12, p["t3"]))
-    ch.append(R(16, 322, W - 32, 118, p["surface"], r=18))
-    rows = [("云端备份", "—"), ("自动上传", "从不"), ("空库时自动恢复", "开启")]
+    ch.append(R(16, 322, W - 32, 92, p["surface"], r=18))
+    rows = [("云端备份", "—"), ("自动上传", "从不")]
     for i, (k, v) in enumerate(rows):
-        ry = 322 + 10 + i * 33
+        ry = 322 + 14 + i * 33
         ch.append(T(32, ry, k, 14, p["t1"]))
         ch.append(T(180, ry, v, 12, p["t2"], w=148, align="right"))
     ch.append(T(20, 470, "服务器只保留一份备份。手动上传前会检查云端；已有备份时询问是否覆盖。仅当本机没有任何条目且已登录时，才会自动下载云端备份。",
@@ -661,7 +661,7 @@ def screen_backup_logged_out(p):
     return ch
 
 
-def screen_backup_logged_in(p, has_backup=False):
+def screen_backup_logged_in(p, has_backup=False, local_count=3):
     ch = status_bar(p)
     ch += icon_back(16, 50, p["t1"])
     ch.append(T(48, 50, "备份与恢复", 20, p["t1"], weight=FONT_SEMI))
@@ -670,21 +670,58 @@ def screen_backup_logged_in(p, has_backup=False):
     ch.append(T(32, 142, "已登录", 15, p["t1"], weight=FONT_SEMI))
     ch.append(T(140, 144, "138****8888", 12, p["t2"], w=188, align="right"))
     ch.append(T(32, 168, "退出登录", 12, p["brand"]))
-    ch.append(T(20, 226, "云端备份", 12, p["t3"]))
-    ch.append(R(16, 248, W - 32, 190, p["surface"], r=18))
-    rows = [("云端备份", "已有备份" if has_backup else "无备份"),
-            ("上次备份", "2026-12-18 21:30" if has_backup else "—"),
-            ("条目数", "12 个" if has_backup else "—")]
+    ch.append(T(20, 226, "数据情况", 12, p["t3"]))
+    ch.append(R(16, 248, W - 32, 200, p["surface"], r=18))
+    rows = [("本机条目", f"{local_count} 个"),
+            ("云端备份", "12 个条目" if has_backup else "无备份"),
+            ("上次备份", "2026-12-18 21:30" if has_backup else "—")]
     for i, (k, v) in enumerate(rows):
         ry = 262 + i * 34
         ch.append(T(32, ry, k, 14, p["t1"]))
         ch.append(T(180, ry, v, 12, p["t2"], w=148, align="right"))
         if i < 2:
             ch.append(R(32, ry + 26, W - 64, 0.5, p["divider"]))
-    ch.append(R(32, 376, W - 64, 40, p["brand"], r=20))
-    ch.append(T(32, 387, "上传并覆盖备份" if has_backup else "上传备份", 14, p["on_brand"],
+    ch.append(R(32, 366, W - 64, 40, p["brand"], r=20))
+    ch.append(T(32, 377, "上传并覆盖云端备份" if has_backup else "上传备份", 14, p["on_brand"],
                 weight=FONT_SEMI, w=W - 64, align="center"))
-    ch.append(T(20, 456, "不会自动上传。上传前会检查云端；已有备份时将先询问是否覆盖。", 12, p["t3"], w=W - 40, lh=18))
+    if has_backup:
+        ch.append(T(0, 418, "从云端恢复（覆盖本机）", 13, p["danger"], w=W, align="center"))
+    ch.append(T(20, 470, "不会自动上传。上传或恢复前都会先确认覆盖。仅当本机为空且已登录时自动下载云端备份。",
+                12, p["t3"], w=W - 40, lh=18))
+    return ch
+
+
+def screen_data_conflict(p):
+    """登录后：本机有条目 + 云端有备份 → 数据对照提醒窗（不自动合并/覆盖）。"""
+    ch = screen_backup_logged_in(p, has_backup=True, local_count=3)
+    ch.append(R(0, 0, W, H, "#0000008C"))
+    dx, dy, dw, dh = 28, 236, 304, 326
+    ch.append(R(dx, dy, dw, dh, p["surface"], r=20))
+    ch.append(T(dx + 24, dy + 24, "本机与云端都有数据", 17, p["t1"], weight=FONT_SEMI))
+    ch.append(T(dx + 24, dy + 62,
+                "本机：3 个条目\n云端：12 个条目 · 备份于 2026-12-18 21:30\n\n不会自动合并或覆盖。\n请选择如何处理：",
+                13, p["t2"], w=dw - 48, lh=21))
+    ch.append(R(dx + 24, dy + 210, dw - 48, 0.5, p["divider"]))
+    ch.append(R(dx + dw / 2, dy + 224, 0.5, 42, p["divider"]))
+    ch.append(T(dx, dy + 236, "保持本机", 16, p["t2"], w=dw / 2, align="center"))
+    ch.append(T(dx + dw / 2, dy + 236, "用云端覆盖", 16, p["danger"], weight=FONT_SEMI, w=dw / 2, align="center"))
+    return ch
+
+
+def screen_cloud_restore_confirm(p):
+    """从云端恢复 → 覆盖本机的二次确认。"""
+    ch = screen_backup_logged_in(p, has_backup=True, local_count=3)
+    ch.append(R(0, 0, W, H, "#0000008C"))
+    dx, dy, dw, dh = 28, 236, 304, 310
+    ch.append(R(dx, dy, dw, dh, p["surface"], r=20))
+    ch.append(T(dx + 24, dy + 24, "用云端备份覆盖本机？", 17, p["t1"], weight=FONT_SEMI))
+    ch.append(T(dx + 24, dy + 62,
+                "本机的 3 个条目将被删除，并替换为云端的 12 个条目（2026-12-18 21:30）。\n此操作无法撤销。",
+                13, p["t2"], w=dw - 48, lh=21))
+    ch.append(R(dx + 24, dy + 196, dw - 48, 0.5, p["divider"]))
+    ch.append(R(dx + dw / 2, dy + 210, 0.5, 42, p["divider"]))
+    ch.append(T(dx, dy + 222, "取消", 16, p["t2"], w=dw / 2, align="center"))
+    ch.append(T(dx + dw / 2, dy + 222, "覆盖本机", 16, p["danger"], weight=FONT_SEMI, w=dw / 2, align="center"))
     return ch
 
 
@@ -816,6 +853,8 @@ SCREENS = [
     ("21_PassphraseSheet", lambda p: screen_sheet(p), LIGHT),
     ("22_Vault_Dark", lambda p: screen_vault(p, show=False), DARK),
     ("23_Vault_Dark_ShowCodes", lambda p: screen_vault(p, show=True), DARK),
+    ("24_DataConflict", lambda p: screen_data_conflict(p), LIGHT),
+    ("25_CloudRestoreConfirm", lambda p: screen_cloud_restore_confirm(p), LIGHT),
 ]
 
 
