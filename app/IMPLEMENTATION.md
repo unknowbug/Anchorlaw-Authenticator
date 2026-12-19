@@ -124,3 +124,11 @@
 
 - `HttpCloudTransport`：对 `/v1/backup` 的 GET/PUT/DELETE 前先 POST `/v1/attest/challenge` `{operation: download|upload|delete, request_hash: SHA-256(body)}`（GET/DELETE 用空串哈希，cryptoFramework SHA-256），再调用 `AttestationProvider(challenge, method, path, bodyHashHex)` 拿请求头；provider 未设置 → 抛 `ATTESTATION_UNAVAILABLE`（fail-closed，不发备份请求）。
 - `meta` 与 session 接口不带证明。HUKS 密钥证明的 provider 实现仍缺（本机无签名密钥与 attestKeyItem 调用）。
+
+
+## 防窥保护结论（2026-12-20 实测）
+
+- 系统 `DLP_HIDE` 日志：`GetMainSwitchStatus isOpen: true`、`Foreground sensitive app: com.anchorlaw.authenticator` —— 系统开关与授权生效（用户在系统设置里给 AA验证器授权了防窥保护）。
+- App 调用 `dlpAntiPeep.isDlpAntiPeepSwitchOn/getDlpAntiPeepInfo/on` 时系统报 `CheckAntiPeepPermission: call without permission ohos.permission.DLP_GET_HIDE_STATUS` → 一直 `antiPeep=off`。
+- 把 `DLP_GET_HIDE_STATUS` 写入 `module.json5` 后 `hdc install` 失败 `9568289 grant request permissions failed`：该权限是受限权限，普通应用需 ACL 审批。已撤回权限申请并恢复安装。
+- 因此：**HIDE 遮罩交给系统级防窥（用户按应用授权）**；App 不申请该权限、不自绘蒙层（代码调用仍容错静默降级）。窗口隐私模式（禁截屏/录屏）仍由 `setWindowPrivacyMode` 正常生效（已验）。
