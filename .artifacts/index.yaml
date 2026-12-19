@@ -68,3 +68,9 @@ entries:
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.9：移除「空库时自动恢复」行；新增本机/云端数据对照提醒窗（24）与云端恢复覆盖确认（25）'
+  - id: 'ui-design:mockups-v0.10'
+    path: '../../design/README.md'
+    kind: mockup
+    status: draft
+    target_module: unassigned
+    note: 'UI 稿 v0.10：备份页去掉「自动上传：从不」行（不可选，仅写在下方说明）'

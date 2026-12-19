@@ -650,13 +650,10 @@ def screen_backup_logged_out(p):
     ch.append(R(32, 204, W - 64, 40, p["brand"], r=20))
     ch.append(T(32, 215, "登录华为账号", 14, p["on_brand"], weight=FONT_SEMI, w=W - 64, align="center"))
     ch.append(T(20, 300, "云端备份", 12, p["t3"]))
-    ch.append(R(16, 322, W - 32, 92, p["surface"], r=18))
-    rows = [("云端备份", "—"), ("自动上传", "从不")]
-    for i, (k, v) in enumerate(rows):
-        ry = 322 + 14 + i * 33
-        ch.append(T(32, ry, k, 14, p["t1"]))
-        ch.append(T(180, ry, v, 12, p["t2"], w=148, align="right"))
-    ch.append(T(20, 470, "服务器只保留一份备份。手动上传前会检查云端；已有备份时询问是否覆盖。仅当本机没有任何条目且已登录时，才会自动下载云端备份。",
+    ch.append(R(16, 322, W - 32, 56, p["surface"], r=18))
+    ch.append(T(32, 340, "云端备份", 14, p["t1"]))
+    ch.append(T(180, 340, "—", 12, p["t2"], w=148, align="right"))
+    ch.append(T(20, 400, "软件设计：不会自动上传。服务器只保留一份备份；手动上传前会检查云端，已有备份时询问是否覆盖。仅当本机没有任何条目且已登录时，才会自动下载云端备份。",
                 12, p["t3"], w=W - 40, lh=18))
     return ch
 
