@@ -1,0 +1,53 @@
+# AA验证器 · 实现状态与验证清单（v0.1）
+
+> 对应规范：ui-design-v0.3 / backup-protocol-v0.2 / migration-format-v0.2 / acceptance-criteria-v0.1
+> 构建：`scripts/build-app.sh`（hvigorw + 自带 SDK，compatible/target = 6.0.0(20)，实际 compileSdk 跟随 26）
+> 产物：`app/entry/build/default/outputs/default/entry-default-unsigned.hap`
+
+## 已实现
+
+| 域 | 内容 | 代码 |
+|---|---|---|
+| TOTP 核心 | Base32 编解码、HOTP 动态截断、TOTP（SHA1/256/512、6/8 位、15–120s）、剩余秒/比例 | `core/totp.ts` |
+| 迁移码 | Google migration protobuf 编解码/分批（10/码）、`otpauth://` 解析/格式化、分层校验与跳过计数、UTF-8/Base64 | `core/migration.ts` |
+| 备份格式 | payload/container 校验、AAD 域分离、L2 块结构 | `core/backup.ts` |
+| 口令策略 | NFKC、10–128、弱口令表、全同/连续检测、恢复码归一化 | `core/password.ts` |
+| 平台密码 | HMAC、AES-256-GCM、PBKDF2、HKDF、随机数（Crypto Architecture Kit） | `core/crypto-harmony.ets` |
+| 密钥管理 | HUKS `aa_vault_key` 包裹 `local_dek`（AES-GCM，AAD 绑定）；seal/open；clearAll | `service/key-manager.ets` |
+| 加密存储 | 条目/设置 JSON 经 `local_dek` AES-GCM 加密存 Preferences；vault_id/device_id | `service/vault-store.ets` |
+| L2 服务 | enable（PBKDF2 KEK / wrapped L2_DEK / verifier / 恢复码）、unlock、recovery unlock、change passphrase、disable | `service/l2-service.ets` |
+| 备份服务 | buildPayload、sealL1/openL1、sealL2/openL2（HKDF per-upload subkey） | `service/backup-service.ets` |
+| 云传输（开发模拟） | `CloudTransport` 抽象 + `StubCloudTransport`（Preferences 模拟单实体、版本号、冲突 409）；`BackupController` 上传/恢复/删除 | `service/cloud-transport.ets`、`service/backup-controller.ets` |
+| 门控 | UserAuthenticationKit：PIN 恒加、指纹（enrolled）、人脸（enrolled 且 ATL4 可用）；失败/取消停留；不自动重试 | `pages/Index.ets` |
+| 系统安全 | setWindowPrivacyMode（解锁后开、锁定时关）；dlpAntiPeep 订阅（蒙层）；superPrivacyMode 监听；剪贴板 30 秒比对后 clearDataSync | `service/system-security.ets`、`pages/Index.ets` |
+| 生命周期 | onBackground→AppStorage lockSignal；宽限期（0/15/30/60）计时；onForeground 取消 | `EntryAbility.ets`、`Index.ets` |
+| UI | Gate、Vault（列表/显示码开关/搜索/排序模式）、详情、条目设置（删除确认）、手动添加、扫码导入（Scan Kit）、设置、L2、转移二维码（QRCode）、备份（开发模拟）、清空本机（仅二次确认） | `pages/Index.ets` |
+
+## 未完成 / 过渡实现（交付前必须处理或明确接受）
+
+| # | 项 | 现状 |
+|---|---|---|
+| 1 | 云备份真实通道 | 目前是 `StubCloudTransport`（本地模拟）+ 本地 dev L1 key；**未接 Account Kit / CloudFoundationKit/后端 API / 单实体 CAS `If-Match`** |
+| 2 | 密钥证明 | 未实现 HUKS `attestKeyItem` + 服务端校验；上传/下载未带证明 |
+| 3 | 存储引擎 | 条目存 Preferences 加密 JSON，非规范的 RelationalStore 表 `totp_items` |
+| 4 | HUKS 用户认证访问控制 | `aa_vault_key` 目前无 `HUKS_TAG_USER_AUTH_TYPE` / `AUTH_TOKEN` 访问控制，authToken 未用于解密 |
+| 5 | 冷启动自动拉云备份 | 未实现（登录后空库自动下载、24 数据对照/25 覆盖确认完整 UI 未接） |
+| 6 | 账号绑定 openid | 未接 Account Kit，`openid` 为开发占位 `dev-<vaultId>`；换账号上传确认未实现 |
+| 7 | 单条 otpauth:// 展示页 | 未做（扫码导入已支持） |
+| 8 | 相册选图识别 | 只用了 Scan Kit 的 enableAlbum；未用 PhotoViewPicker + detectBarcode |
+| 9 | 系统云备份留痕 | BackupExtensionAbility 未建；导出留痕未落盘（仅设计） |
+| 10 | 迁移码导入预览页（17） | 用 AlertDialog 确认，不是完整 17 预览页（含 skipped 列表） |
+| 11 | L2 页面细节 | 未做完整 28/29/36 对应页面；口令退避（47）未实现持久化计数；修改口令后的「立即上传覆盖」引导未接 |
+| 12 | 安全细节 | 恢复码页未单独整页（用页面内文本）；未实现「恢复码页可截屏例外」的页面级开关（当前全 App 解锁后统一开隐私模式） |
+| 13 | 锁定规则 | 退后台锁定信号不覆盖进程被杀；应用重启后 locked=true 已满足；剪贴板 30 秒计时器在进程被杀时丢失 |
+| 14 | 测试 | 设备端无自动化测试（ohosTest/hypium 未接）；核心纯逻辑 150 项 Node 测试通过；HUKS/crypto/系统安全/扫码/QRCode 需在 Mate 60 真机验证 |
+| 15 | 图标/启动页/签名 | 占位图标；unsigned HAP，需要签名配置才能装机 |
+
+## 真机验证清单（Mate 60 · HarmonyOS 7.0，API target 20）
+- 冷启动 Gate → 认证成功 → Vault；取消/失败停留。
+- 添加（手动 Base32 / 扫码 otpauth / 扫码 migration 批量）、移除、搜索、排序保存后重进。
+- 显示码、复制、倒计时、粘贴到其他 App。
+- HUKS 流程：首次生成 local_dek；二次启动解密读取条目（若 HUKS GCM 参数不对会在此暴露）。
+- L2：启用→恢复码→上传→删除本机数据→恢复(L2需口令)；错口令；恢复码解锁；修改口令；关闭 L2。
+- 安全：截屏/录屏受限；防窥 HIDE 蒙层；超级隐私模式提示；退后台锁定与宽限期。
+- 迁移：生成 QR → Google Authenticator 扫码导入 → 核对 6 位码；反向 Google 导出 → 本 App 扫码导入。
