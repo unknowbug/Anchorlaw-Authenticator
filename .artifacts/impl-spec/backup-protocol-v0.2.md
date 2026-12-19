@@ -55,7 +55,7 @@ scope: 云备份协议 + 后端接口方案（修订版，处理 review-002 B6�
 }
 ```
 
-- 无 `tier/status/rev`。字段范围：issuer ≤64 字符、account ≤128 字符、secret 合法 Base32；algorithm ∈ {SHA1,SHA256,SHA512}；digits ∈ {6,8}；period ∈ [15,120]；items ≤ 2000；容器 ≤ 1 MiB。
+- 无 `tier/status/rev`。字段范围：issuer ≤64 字符（UTF-8 ≤256 字节）、account ≤128 字符（UTF-8 ≤512 字节）、secret 合法 Base32；algorithm ∈ {SHA1,SHA256,SHA512}；digits ∈ {6,8}；period ∈ [15,120]；items ≤ 2000；容器 ≤ 1 MiB。
 - 本机条目加解密：AES-256-GCM(`local_dek`)，每条独立 12B nonce，AAD = `anchorlaw-auth|item|2|<vault_id>|<item_id>`。
 
 ## 3. 容器（服务端实体 JSON；实现可压缩/二进制）
@@ -84,7 +84,7 @@ scope: 云备份协议 + 后端接口方案（修订版，处理 review-002 B6�
 
 | 加密对象 | AAD |
 |---|---|
-| body | `anchorlaw-auth\|backup\|2\|<tier>\|<vault_id>\|body\|<body.hkdf_salt_b64>` |
+| body | `anchorlaw-auth\|backup\|2\|<tier>\|<vault_id>\|body\|<base64(body.salt)>`（base64 为 RFC 4648 标准编码，含 padding） |
 | wrapped_dek | `anchorlaw-auth\|backup\|2\|L2\|<vault_id>\|l2-dek\|<kdf.id>\|<kdf.salt_b64>\|<kdf.iter>` |
 | recovery_wrapped | `anchorlaw-auth\|backup\|2\|L2\|<vault_id>\|l2-recovery\|<recovery_kdf.id>\|<recovery_kdf.salt_b64>\|<recovery_kdf.iter>` |
 | verifier | `anchorlaw-auth\|backup\|2\|L2\|<vault_id>\|l2-verifier`；用 KEK 加密明文 `H2FA-VERIFY`，验证时解密比对 |
@@ -138,7 +138,7 @@ scope: 云备份协议 + 后端接口方案（修订版，处理 review-002 B6�
 | GET | `/v1/backup` | 返回容器（需认证 + 证明） |
 | PUT | `/v1/backup` | 写容器：首次 `If-None-Match: *`；覆盖 `If-Match: <version>`；`Idempotency-Key`；携带证明 |
 | DELETE | `/v1/backup` | 删除实体（需认证 + 证明 + Idempotency-Key） |
-| POST | `/v1/attest/challenge` | 需认证；`{operation: upload|download|delete, request_hash}` → `{challenge(32B b64), expires_in: 120}`；存储键 `(session_id, openid, operation, request_hash)`，一次性 |
+| POST | `/v1/attest/challenge` | 需认证；`{operation: upload|download|delete, request_hash}` → `{challenge(32B b64), expires_in: 120}`；存储键 `(session_id, openid, operation, request_hash)`，一次性。`request_hash` = SHA-256(请求体原始字节)；GET/DELETE 无请求体 → SHA-256(空串) |
 
 错误码：`400 BAD_REQUEST`、`401 UNAUTHENTICATED(session_expired)`、`403 ATTESTATION_FAILED`、`404 NO_BACKUP`、`409 BACKUP_EXISTS` / `409 VERSION_MISMATCH`、`413 PAYLOAD_TOO_LARGE`、`422 INVALID_CONTAINER` / `422 UNSUPPORTED_FORMAT`、`429 RATE_LIMITED(retry_after)`、`503 UNAVAILABLE`。响应 `{code, message, retryable}`。会话过期 → 重新登录；格式未知 → 拒绝且不改本地数据；最低客户端版本不足 → 提示升级。
 

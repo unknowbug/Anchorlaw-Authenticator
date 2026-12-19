@@ -3,7 +3,7 @@
 > 版本 v0.2 · 2026-12-19 · 取代 v0.1（`harmony-2fa-authenticator-design.md`）
 > 目标平台：HarmonyOS 6.0.0 (API 20)+，ArkTS / ArkUI Stage 模型
 > 产品名：英文 Anchorlaw-Authenticator，中文 AA验证器
-> 所有决策编号（D1–D45）与 UI 规范见 `.artifacts/ui-design/ui-design-v0.2.md`；备份协议见 `.artifacts/impl-spec/backup-protocol-v0.1.md`；迁移格式见 `.artifacts/impl-spec/migration-format-v0.1.md`。
+> 所有决策编号（D1–D45）与 UI 规范见 `.artifacts/ui-design/ui-design-v0.3.md`；备份协议见 `.artifacts/impl-spec/backup-protocol-v0.2.md`；迁移格式见 `.artifacts/impl-spec/migration-format-v0.2.md`。
 
 ## 1. 目标与非目标
 
@@ -101,7 +101,7 @@ ArkUI 层：GatePage / VaultPage（Tab 0）/ SettingsPage（Tab 1）/
 - 从不上传自动；上传前 `GET meta` 检查已有备份 → 13 确认覆盖（+ 系统认证）。
 - 仅本机 0 条 + 已登录 + 云端有备份 → 自动下载恢复；本机非空 → 24 数据对照（保持本机 / 用云端覆盖，覆盖需 25 确认 + 系统认证）。
 - 账号绑定：记录 `last_account_openid`；换账号上传需二次确认，默认取消；退出登录不删除云端备份。
-- L2 启用：20 确认 → 设口令 → 10 恢复码一次性展示（可截屏、独立整页）→ 完成。修改：36。关闭：29 确认 + 口令 → 之后上传走 L1；现有 L2 备份在下次覆盖前仍需口令；恢复码作废。
+- L2 启用：20 确认 → 设口令 → 10 恢复码一次性展示（可截屏、独立整页）→ 完成（提示下次上传覆盖为 L2）。修改：36（新口令/新恢复码只对之后上传的备份生效；旧云端备份仍由旧口令保护）。关闭：29 确认 + 口令（无系统认证）→ 之后上传走 L1；现有 L2 备份在下次覆盖前仍需口令；恢复码作废。
 - 服务端校验 HUKS 密钥证明（证书链 + 一次性 challenge + 应用 ID）。
 - 详细信息（容器格式、AAD、API、错误码、验收）见 `backup-protocol-v0.2.md`。
 
@@ -109,7 +109,7 @@ ArkUI 层：GatePage / VaultPage（Tab 0）/ SettingsPage（Tab 1）/
 - 批量码：Google 兼容 `otpauth-migration://offline?data=<urlencoded base64(protobuf)>`，每码 ≤10 条分批；TOTP、6/8 位、SHA1/256/512；period 无字段（Google 侧按 30s，页内提示核对）。
 - 单条码：`otpauth://totp/...`（给微软等）。
 - 生成前强制**系统 PIN**；显示前 `setWindowPrivacyMode(true)` 成功后才渲染；订阅 dlpAntiPeep（窥视 → 蒙层「二维码已隐藏，请确认安全后再查看。」）；**不做 30 秒自动关闭**；离开/切后台/锁屏即清除；不落盘、不进剪贴板、不写日志；每次生成记导出留痕。
-- 导入：扫码/相册 → 解析（限长、严格校验、跳过不支持的 HOTP/MD5/非 6/8 位并计数）→ 17 预览 → 确认写入；不查重；失败 → 48。
+- 导入：单条 `otpauth://` 扫码直接添加（D44）；批量 `otpauth-migration://` → 解析（限长、严格校验、跳过不支持的 HOTP/MD5/非 6/8 位并计数）→ 17 预览 → 确认写入；不查重；失败 → 48。
 - 详见 `migration-format-v0.2.md`。
 
 ## 9. 安全特性
@@ -164,7 +164,7 @@ ArkUI 层：GatePage / VaultPage（Tab 0）/ SettingsPage（Tab 1）/
 - 云备份：不自动上传；覆盖必须确认；单实体；空库自动下载；L2 恢复需口令/恢复码。
 - 迁移：Google 双向真机验证（见 migration-format §4）；截屏/防窥/离页清码。
 - 破坏性操作确认规则：本机仅确认；云端确认 + 系统认证。
-- UI-AC（见 ui-design-v0.2.md §7）全部通过。
+- UI-AC（见 ui-design-v0.3.md §7 与 acceptance-criteria）全部通过。
 
 ## 15. 待定 / 风险
 - Google 迁移格式为社区逆向事实标准（参考实现最后推送 2024-01-16），需真机实测当前版本。

@@ -59,10 +59,10 @@ message OtpParameters {
 | 解码 | base64 解码后 ≤ 64 KiB；protobuf 结构解析 | 违反/不能解析 → 整码拒绝（48） |
 | 顶层 | `version` 必须为 1；`batch_size` ∈ [1,1000]；`batch_index` ∈ [0,batch_size)；`batch_id` 任意 uint32；单码 `otp_parameters` 数 ≤ 2000 | 违反 → 整码拒绝（48） |
 | 编码层 | protobuf varint ≤ 10 字节；字段号 > 0；wire type 仅 0/1/2/5；长度前缀 ≤ 剩余字节 | 违反 → 整码拒绝（48） |
-| 条目级 | type 必须 TOTP(2)（HOTP 跳过并计数）；algorithm ∈ {1,2,3}（4/未知跳过）；digits ∈ {1,2}（其他跳过）；secret 1–64 字节且非空；issuer ≤ 64 字节 UTF-8；name ≤ 128 字节 UTF-8 | 违反 → 跳过该条并计数（原因记入预览） |
+| 条目级 | type 必须 TOTP(2)（HOTP 跳过并计数）；algorithm ∈ {1,2,3}（4/未知跳过）；digits ∈ {1,2}（其他跳过）；secret 1–64 字节且非空；issuer ≤64 字符（UTF-8 ≤256 字节）；name ≤128 字符（UTF-8 ≤512 字节） | 违反 → 跳过该条并计数（原因记入预览） |
 | 汇总 | valid 条目 + skipped（含原因计数） | 预览展示，用户确认后写入 |
 
-- 未知字段号忽略；重复字段取首个；未知枚举值按“跳过该条”处理（不崩溃）。
+- 未知字段号忽略；singular 字段重复出现时取首个；`otp_parameters`（field 1）是 repeated，**按出现顺序全部合并**（不丢弃）；未知枚举值按“跳过该条”处理（不崩溃）。
 - 批量导入：17 预览 → 确认 → 写入；不查重（允许重复条目）。
 
 ### 1.3 批次生命周期
@@ -74,7 +74,7 @@ message OtpParameters {
 ## 2. 单条 `otpauth://`
 
 - 形式：`otpauth://totp/<label>?secret=<BASE32>&issuer=<issuer>&algorithm=SHA1|SHA256|SHA512&digits=6|8&period=30`
-- 解析：scheme 仅 `otpauth`；host 仅 `totp`（`hotp` 拒绝并提示「仅支持 TOTP」）；label 百分号解码；`issuer` 参数优先于 label 前缀；拒绝重复 query 参数；secret 严格 Base32（去空格、大写）；digits 仅 6/8（7 → 「暂不支持 7 位验证码」）；period 为 15–120 整数（越界拒绝）；issuer ≤64 字符、label ≤128 字符；缺省参数按 RFC：SHA1 / 6 位 / 30 秒。
+- 解析：scheme 仅 `otpauth`；host 仅 `totp`（`hotp` 拒绝并提示「仅支持 TOTP」）；label 百分号解码；`issuer` 参数优先于 label 前缀；拒绝重复 query 参数；secret 严格 Base32（去空格、大写）；digits 仅 6/8（7 → 「暂不支持 7 位验证码」）；period 为 15–120 整数（越界拒绝）；issuer ≤64 字符（UTF-8 ≤256 字节）、label ≤128 字符（UTF-8 ≤512 字节）；缺省参数按 RFC：SHA1 / 6 位 / 30 秒。
 - 与迁移码共用条目校验函数；V1 只做解析/导入（扫码直接添加），生成单条二维码的 UI 为 P1。
 
 ## 3. 组件与接口（建议命名）

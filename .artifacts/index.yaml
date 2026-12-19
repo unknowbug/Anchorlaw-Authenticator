@@ -212,3 +212,15 @@ entries:
     status: draft
     target_module: unassigned
     note: '隔离 Judge 首轮审查意见（8 blocking / 20 should-fix）'
+  - id: 'impl-spec:acceptance-criteria-v0.1'
+    path: 'impl-spec/acceptance-criteria-v0.1.md'
+    kind: criteria
+    status: draft
+    target_module: unassigned
+    note: '独立验收判据文件（处理 review-002 S20 / review-003 R9）'
+  - id: 'ui-design:judge-review-003'
+    path: '../.investigations/ui-design-alignment/review-003.md'
+    kind: review
+    status: draft
+    target_module: unassigned
+    note: '隔离 Judge 第二轮复审意见（B1-B8 已解决；新增 B9/B10）'

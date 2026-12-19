@@ -1,4 +1,4 @@
-# UI 设计稿 v0.24（FigCraft）
+# UI 设计稿 v0.25（FigCraft）
 
 产品英文名：**Anchorlaw-Authenticator**（中文暂用「AA验证器」）。主界面沿用微软验证器的卡片列表骨架，配色为项目 token（鸿蒙蓝 #0A59F7）。
 
@@ -6,7 +6,7 @@
 
 | 路径 | 说明 |
 |---|---|
-| `figcraft/Anchorlaw-Authenticator-v0.24.figcraft` | 设计源文件（42 个画板，可在 FigCraft 桌面端打开继续编辑；副本在 ~/Documents/） |
+| `figcraft/Anchorlaw-Authenticator-v0.25.figcraft` | 设计源文件（42 个画板，可在 FigCraft 桌面端打开继续编辑；副本在 ~/Documents/） |
 | `scripts/screens.json` | FigCraft 命令脚本（由 `build_ui.py` 生成） |
 | `build_ui.py` | 生成器：改布局/文案后重跑 |
 | `exports/*.png` | 每个画板一张 360×800 渲染图 |
@@ -86,9 +86,9 @@
 ```bash
 python3 design/build_ui.py
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  run design/scripts/screens.json --out design/figcraft/Anchorlaw-Authenticator-v0.24.figcraft
+  run design/scripts/screens.json --out design/figcraft/Anchorlaw-Authenticator-v0.25.figcraft
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/Anchorlaw-Authenticator-v0.24.figcraft
+  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/Anchorlaw-Authenticator-v0.25.figcraft
 ```
 
 ## 设计 token

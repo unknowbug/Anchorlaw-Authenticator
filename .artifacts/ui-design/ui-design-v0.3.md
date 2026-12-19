@@ -176,6 +176,7 @@ GatePage(根)
 
 ### 5.5 Settings
 - 分组：华为账号 / 备份与恢复 / 转移账户；安全：隐私口令（L2）、免重复认证（默认关闭 0/15/30/60）；其他：关于验证器、隐私政策；底部：危险操作「清空本机数据」（42 确认，仅确认）；建议文案（防窥保护 + 超级隐私模式说明，D33）。
+- 清空本机数据范围：本机全部条目、`local_dek` 及其 HUKS 包裹、`l2_state`（salt/wrapped_dek/verifier/recovery_wrapped）、`gate_last_ok_at`/`last_account_openid`/`last_backup_at` 与内存缓存；**不清除**云端备份，也不删除导出留痕（留痕不可删，仍随系统云备份同步）。
 - 免重复认证选项弹窗为 P1 画板（待补）。
 
 ### 5.6 L2（隐私口令）
@@ -213,14 +214,17 @@ GatePage(根)
 | 页面 | setWindowPrivacyMode | dlpAntiPeep | 说明 |
 |---|---|---|---|
 | 01_Gate | 关 | 关 | 无敏感数据 |
+| 08_Settings | 关 | 关 | 设置列表无码/密钥 |
 | 02_Vault / 06_Vault_ShowCodes | 开 | 开 | 列表含 issuer/account/码 |
 | 03_Vault_Empty | 关 | 关 | 无数据 |
 | 04_Detail | 开 | 开 | 码详情 |
-| 05_PlusMenu / 13 / 20 / 24 / 25 / 26 / 41 / 46 / 48 | 继承所在页 | 继承所在页 | 叠加层 |
+| 05_PlusMenu / 13 / 20 / 24 / 25 / 26 / 46 / 48 | 继承所在页 | 继承所在页 | 叠加层 |
+| 41_DeleteItemConfirm | 开 | 开 | 确认框显示 issuer · account |
 | 07_ManualAdd | 开 | 开 | 密钥输入 |
 | 09_L2_Setup / 36_L2ChangePassphrase | 开 | 开 | 口令设置 |
 | 10_RecoveryCode（**唯一例外**） | **关（允许截屏）** | 开 | 独立整页；仅恢复码与说明；已移除复制按钮 |
-| 11/12/14/15/19/27/28/29/32/33/34/42/43/44/45 | 关 | 关 | 无码/密钥 |
+| 11/12/15/19/27/28/29/32/33/34/42/43/44/45 | 关 | 关 | 无码/密钥 |
+| 14_AutoRestore_Toast | 开（继承 02） | 开（继承 02） | 以 Vault 列表为底，含 issuer/account |
 | 16_Transfer_QR | 开 | 开 | 二维码 |
 | 17_Transfer_Import | 开 | 开 | 条目信息预览 |
 | 21_PassphraseSheet / 30_RecoveryCodeEntry | 开 | 开 | 口令/恢复码输入 |

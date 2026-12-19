@@ -804,13 +804,13 @@ def screen_l2_change_passphrase(p):
     ch = status_bar(p)
     ch += icon_back(16, 50, p["t1"])
     ch.append(T(48, 50, "修改隐私口令", 20, p["t1"], weight=FONT_SEMI))
-    ch.append(T(20, 104, "修改后旧口令与旧恢复码立即失效。", 13, p["t2"], w=W - 40))
+    ch.append(T(20, 104, "新口令与新恢复码只对之后上传的备份生效；旧云端备份仍由旧口令保护。", 13, p["t2"], w=W - 40, lh=20))
     ch += input_field(p, 150, "当前口令", "输入当前隐私口令")
     ch += input_field(p, 232, "新口令", "至少 10 位")
     ch += input_field(p, 314, "确认新口令", "再次输入新口令")
     ch.append(T(20, 396, "至少 10 位；简单或重复口令会被拒绝", 11, p["t3"], w=W - 40))
     ch.append(R(20, 444, 20, 20, "#00000000", r=5, stroke=p["t3"], sw=1.6))
-    ch.append(T(50, 442, "我已知晓：忘记口令只能通过恢复码找回；新恢复码将替代旧恢复码，旧恢复码立即作废。",
+    ch.append(T(50, 442, "我已知晓：忘记口令只能通过恢复码找回；新恢复码将替代旧恢复码（已上传的旧 L2 备份仍由旧口令保护）。",
                 12, p["t2"], w=W - 72, lh=18))
     ch.append(R(16, 724, W - 32, 48, p["brand"], r=24))
     ch.append(T(16, 737, "下一步", 16, p["on_brand"], weight=FONT_SEMI, w=W - 32, align="center"))
