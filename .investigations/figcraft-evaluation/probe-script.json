@@ -1,0 +1,10 @@
+[
+ {"command":"node.create","params":{"type":"frame","name":"Probe2","x":400,"y":0,"width":360,"height":780,"props":{"fill":"#F1F3F5"},"children":[
+   {"type":"text","name":"Title","x":24,"y":80,"text":"验证码","props":{"fontSize":24,"fontWeight":700,"fill":"#182431"}},
+   {"type":"rectangle","x":16,"y":140,"width":328,"height":88,"name":"Card","props":{"fill":"#FFFFFF","cornerRadius":16}},
+   {"type":"text","x":32,"y":160,"text":"GitHub","props":{"fontSize":16,"fontWeight":600,"fill":"#182431"}},
+   {"type":"text","x":80,"y":180,"text":"me@x.com","props":{"fontSize":14,"fill":"#5E6670"}},
+   {"type":"text","x":220,"y":160,"text":"123 456","props":{"fontSize":26,"fontWeight":500,"fill":"#182431"}},
+   {"type":"ellipse","x":300,"y":170,"width":24,"height":24,"name":"Ring","props":{"fill":"#0A59F7"}}
+ ]}}
+]
