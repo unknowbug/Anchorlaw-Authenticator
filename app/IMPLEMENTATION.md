@@ -93,3 +93,17 @@
 - 防窥 HIDE 蒙层与超级隐私模式（需系统设置里开启两项功能）
 - 相机扫码、相册选图识别、Google Authenticator 互扫迁移（需要第二台设备/浏览器生成 otpauth 二维码）
 - HUKS 用户认证访问控制（AUTH_TOKEN）、RelationalStore、设备端自动化测试
+
+## 最终状态（Round 35）
+
+- 构建：`app/` ArkTS Stage 工程，`hvigorw clean` 后 `assembleHap` 成功；产物 `app/entry/build/default/outputs/default/entry-default-unsigned.hap`，经 `hap-sign-tool sign-app`（调试证书 `aa-debug` + 调试 Profile）签出 `entry-default-signed.hap`，`hdc install -r` 安装到 Mate 60。
+- 签名/安装命令：见 `.artifacts/` 与上文；证书/Profile 在 `~/.aa-signing/`（`aa.p12`、`aa-debug.cer`、`AA验证器Debug.p7b`）。
+- 测试：`bash tools/run-core-tests.sh` → 154 通过（TOTP 47 / Migration 80 / Backup 17 / Password 10）。
+- 独立审查：`.investigations/impl-review-001/002/003.md`，三轮均无未解 blocking（003 的 B-1/B-2 已修：云端 L2 解锁改用容器 vault_id；ackRecovery fail-closed；另修 S-14/15/20/22/23/25/26/27/31/32/33）。
+- 本轮之后新增：云端操作身份验证仅 PIN（D46/AC-15 更新）；导出留痕独立 HUKS 密钥 + `aa_audit` 偏好（清空本机不删）；读失败 fail-closed 锁定；L2 关闭重置退避计数；迁移生成跳过超长条目并计数。
+
+已知限制（如实保留）：
+1. 云通道为 `StubCloudTransport` + 本地 dev L1 key 的开发模拟；真实 Account Kit / CloudFoundationKit / 后端 API / KMS 托管 `backup_dek_L1` / HUKS 密钥证明未接（协议 §API 契约见 `backup-protocol-v0.2.md`）。
+2. 本地存储仍是 Preferences 加密 JSON，未迁 RelationalStore；`aa_vault_key` 未绑定 HUKS 用户认证访问控制（认证门在应用层：认证成功前不加载数据，锁定清内存）。
+3. 真机未验证项：防窥 HIDE 蒙层/超级隐私（系统开关关闭）、相机扫码与相册识别、与 Google Authenticator 互扫迁移（需第二台设备）。
+4. 无设备端自动化测试（ohosTest/hypium 未接）。
