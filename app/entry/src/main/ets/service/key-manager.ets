@@ -1,6 +1,7 @@
 // KeyManager —— HUKS 包裹 local_dek；local_dek 用于本机数据 AES-256-GCM 加密
 import { huks } from '@kit.UniversalKeystoreKit';
 import { preferences } from '@kit.ArkData';
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import { common } from '@kit.AbilityKit';
 import { aesGcmEncrypt, aesGcmDecrypt, randomBytes } from '../core/crypto-harmony';
 import { base64Encode, base64Decode, utf8Encode, utf8Decode } from '../core/migration';
@@ -34,7 +35,15 @@ export class KeyManager {
   }
 
   private async ensureVaultKey(): Promise<void> {
-    const exist = await huks.isKeyItemExist(KEY_ALIAS, { properties: [] });
+    let exist = false;
+    try {
+      exist = await huks.isKeyItemExist(KEY_ALIAS, { properties: [] });
+    } catch (e) {
+      // HUKS 在密钥不存在时以 12000011 拒绝（"The queried entity does not exist"），按不存在处理。
+      hilog.info(0x0000, 'AAKey', 'isKeyItemExist threw: %{public}s', (e as Error).message);
+      exist = false;
+    }
+    hilog.info(0x0000, 'AAKey', 'isKeyItemExist=%{public}s', exist ? 'true' : 'false');
     if (exist) return;
     const props: huks.HuksParam[] = [
       { tag: huks.HuksTag.HUKS_TAG_ALGORITHM, value: huks.HuksKeyAlg.HUKS_ALG_AES },
@@ -43,7 +52,13 @@ export class KeyManager {
       { tag: huks.HuksTag.HUKS_TAG_PADDING, value: huks.HuksKeyPadding.HUKS_PADDING_NONE },
       { tag: huks.HuksTag.HUKS_TAG_BLOCK_MODE, value: huks.HuksCipherMode.HUKS_MODE_GCM },
     ];
-    await huks.generateKeyItem(KEY_ALIAS, { properties: props });
+    try {
+      await huks.generateKeyItem(KEY_ALIAS, { properties: props });
+      hilog.info(0x0000, 'AAKey', 'generateKeyItem ok');
+    } catch (e) {
+      hilog.error(0x0000, 'AAKey', 'generateKeyItem failed: %{public}s', (e as Error).message);
+      throw new Error((e as Error).message);
+    }
   }
 
   private async huksGcmEncrypt(plain: Uint8Array, aad: Uint8Array, nonce: Uint8Array): Promise<Uint8Array> {
@@ -57,10 +72,16 @@ export class KeyManager {
       { tag: huks.HuksTag.HUKS_TAG_ASSOCIATED_DATA, value: aad },
     ];
     const options: huks.HuksOptions = { properties: props, inData: plain };
-    const session = await huks.initSession(KEY_ALIAS, options);
-    const out = await huks.finishSession(session.handle, options);
-    if (out.outData === undefined) throw new Error('HUKS_NO_OUTPUT');
-    return out.outData;
+    try {
+      const session = await huks.initSession(KEY_ALIAS, options);
+      const out = await huks.finishSession(session.handle, options);
+      if (out.outData === undefined) throw new Error('HUKS_NO_OUTPUT');
+      hilog.info(0x0000, 'AAKey', 'huks wrap ok len=%{public}d', out.outData.length);
+      return out.outData;
+    } catch (e) {
+      hilog.error(0x0000, 'AAKey', 'huks wrap failed: %{public}s', (e as Error).message);
+      throw new Error((e as Error).message);
+    }
   }
 
   private async huksGcmDecrypt(full: Uint8Array, aad: Uint8Array, nonce: Uint8Array): Promise<Uint8Array> {
@@ -99,6 +120,7 @@ export class KeyManager {
       this.dek = dek;
       return dek;
     }
+    hilog.info(0x0000, 'AAKey', 'creating new local_dek');
     const dek = await randomBytes(32);
     const nonce = await randomBytes(12);
     const wrapped = await this.huksGcmEncrypt(dek, utf8Encode(AAD_LOCAL_DEK), nonce);

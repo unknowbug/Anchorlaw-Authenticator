@@ -70,6 +70,12 @@ struct Index {
   @State cloudL2Pending: boolean = false;
   @State antiPeepEnabled: boolean = false;
   @State plusMenuOpen: boolean = false;
+  @State dlgOpen: boolean = false;
+  @State dlgTitle: string = '';
+  @State dlgMessage: string = '';
+  @State dlgConfirm: string = '';
+  @State dlgAction: string = '';
+  @State dlgDanger: boolean = false;
   @State fAlgorithm: OtpAlgorithm = 'SHA1';
   @State fDigits: number = 6;
   @State fPeriod: string = '30';
@@ -85,6 +91,9 @@ struct Index {
   private graceTimer: number = -1;
   private pendingLockAt: number = 0;
   private batchSeen: Map<number, number[]> = new Map();
+  private pendingMigration: MigrationItem[] = [];
+  private pendingBatchId: number = 0;
+  private pendingBatchIndex: number = 0;
   private timer: number = -1;
 
   aboutToAppear(): void {
@@ -382,8 +391,17 @@ struct Index {
       sortOrder: maxOrder + 1, createdAt: ts, updatedAt: ts,
     };
     const next = this.items.concat([item]);
+    if (this.store !== null) {
+      try {
+        await this.store.saveItems(next);
+      } catch (e) {
+        hilog.error(0x0000, 'AAValid', 'saveItems failed: %{public}s', (e as Error).message);
+        this.formError = '保存失败：' + (e as Error).message;
+        promptAction.showToast({ message: '保存失败' });
+        return;
+      }
+    }
     this.items = next;
-    if (this.store !== null) await this.store.saveItems(next);
     this.fIssuer = '';
     this.fAccount = '';
     this.fSecret = '';
@@ -481,21 +499,12 @@ struct Index {
         for (const sk of dec.skipped) {
           skipText += '\n跳过 ' + sk.count.toString() + ' 个（' + sk.reason + '）';
         }
-        AlertDialog.show({
-          title: '导入转移账户',
-          message: '第 ' + (dec.batchIndex + 1).toString() + ' / ' + dec.batchSize.toString() + ' 个二维码 · 扫描到 ' + dec.items.length.toString() + ' 个条目' + skipText + '，是否导入？',
-          primaryButton: { value: '取消', action: () => {} },
-          secondaryButton: {
-            value: '导入',
-            action: () => {
-              let arr = this.batchSeen.get(dec.batchId);
-              if (arr === undefined) { arr = []; }
-              arr.push(dec.batchIndex);
-              this.batchSeen.set(dec.batchId, arr);
-              this.importMigration(dec.items);
-            },
-          },
-        });
+        this.pendingMigration = dec.items;
+        this.pendingBatchId = dec.batchId;
+        this.pendingBatchIndex = dec.batchIndex;
+        this.openDialog('导入转移账户',
+          '第 ' + (dec.batchIndex + 1).toString() + ' / ' + dec.batchSize.toString() + ' 个二维码 · 扫描到 ' + dec.items.length.toString() + ' 个条目' + skipText + '，是否导入？',
+          '导入', 'import_migration', false);
       } else if (text.startsWith('otpauth://')) {
         const p = parseOtpAuthUri(text);
         await this.addFromOtpAuth(p);
@@ -578,15 +587,9 @@ struct Index {
       }
       await this.doRestore();
     } else {
-      AlertDialog.show({
-        title: '本机与云端都有数据',
-        message: '本机：' + this.items.length.toString() + ' 个条目\n云端：' + m.itemCount.toString() + ' 个条目（' + m.tier + '）\n\n不会自动合并或覆盖。请选择如何处理：',
-        primaryButton: { value: '保持本机', action: () => {} },
-        secondaryButton: {
-          value: '用云端覆盖', fontColor: '#E84026',
-          action: () => { this.authThen(this.chooseAuthTypes(), () => { this.doRestore(); }); },
-        },
-      });
+      this.openDialog('本机与云端都有数据',
+        '本机：' + this.items.length.toString() + ' 个条目\n云端：' + m.itemCount.toString() + ' 个条目（' + m.tier + '）\n\n不会自动合并或覆盖。请选择如何处理：',
+        '用云端覆盖', 'restore_overwrite', true);
     }
   }
 
@@ -630,6 +633,7 @@ struct Index {
       this.graceTimer = -1;
       this.pendingLockAt = 0;
       this.lockNow();
+      setTimeout(() => { if (this.locked) this.startAuth(); }, 250);
     }, delayMs);
   }
 
@@ -645,7 +649,11 @@ struct Index {
   }
 
   onFgSignal(): void {
-    if (this.locked || this.pendingLockAt <= 0) return;
+    if (this.locked) {
+      setTimeout(() => { if (this.locked) this.startAuth(); }, 250);
+      return;
+    }
+    if (this.pendingLockAt <= 0) return;
     const left = this.pendingLockAt - Date.now();
     if (this.graceTimer >= 0) {
       clearTimeout(this.graceTimer);
@@ -937,12 +945,7 @@ struct Index {
       Button('删除条目').width('100%').height(56).backgroundColor('#FFFFFF').fontColor('#E84026')
         .margin({ top: 8 })
         .onClick(() => {
-          AlertDialog.show({
-            title: '删除条目？',
-            message: '删除后需重新添加或从备份恢复。',
-            primaryButton: { value: '取消', action: () => {} },
-            secondaryButton: { value: '删除', fontColor: '#E84026', action: () => { this.deleteSelected(); } },
-          })
+          this.openDialog('删除条目？', '删除后需重新添加或从备份恢复。', '删除', 'delete_item', true);
         })
       Text('删除后需重新添加，或从备份恢复。').fontSize(12).fontColor('#8A9099').margin({ top: 16 }).width('100%')
     }
@@ -1040,12 +1043,7 @@ struct Index {
           .onClick(() => { this.page = 'about'; })
         Button('清空本机数据').width('100%').height(48).margin({ top: 4 }).backgroundColor('#FFFFFF').fontColor('#E84026')
           .onClick(() => {
-            AlertDialog.show({
-              title: '清空本机数据？',
-              message: '将删除本机全部验证码条目与本地密钥。云端备份不受影响。此操作无法撤销。',
-              primaryButton: { value: '取消', action: () => {} },
-              secondaryButton: { value: '清空', fontColor: '#E84026', action: () => { this.clearLocal(); } },
-            })
+            this.openDialog('清空本机数据？', '将删除本机全部验证码条目与本地密钥。云端备份不受影响。此操作无法撤销。', '清空', 'clear_local', true);
           })
       }.padding({ left: 16, right: 16 })
 
@@ -1056,13 +1054,45 @@ struct Index {
   }
 
 
+  private openDialog(title: string, message: string, confirmText: string, action: string, danger: boolean): void {
+    this.dlgTitle = title;
+    this.dlgMessage = message;
+    this.dlgConfirm = confirmText;
+    this.dlgAction = action;
+    this.dlgDanger = danger;
+    this.dlgOpen = true;
+  }
+
+  private runDialogAction(): void {
+    const a = this.dlgAction;
+    this.dlgOpen = false;
+    if (a === 'import_migration') {
+      let arr = this.batchSeen.get(this.pendingBatchId);
+      if (arr === undefined) { arr = []; }
+      arr.push(this.pendingBatchIndex);
+      this.batchSeen.set(this.pendingBatchId, arr);
+      this.importMigration(this.pendingMigration);
+    } else if (a === 'delete_item') {
+      this.deleteSelected();
+    } else if (a === 'clear_local') {
+      this.clearLocal();
+    } else if (a === 'upload_overwrite') {
+      this.authThen(this.chooseAuthTypes(), () => { this.doUpload(true); });
+    } else if (a === 'restore_overwrite') {
+      this.authThen(this.chooseAuthTypes(), () => { this.doRestore(); });
+    } else if (a === 'delete_cloud') {
+      this.authThen(this.chooseAuthTypes(), () => { this.doDeleteCloud(); });
+    } else if (a === 'l2_enable') {
+      this.enableL2();
+    } else if (a === 'l2_disable') {
+      this.disableL2();
+    }
+  }
+
   private confirmEnableL2(): void {
-    AlertDialog.show({
-      title: '启用云端备份加密（L2）？',
-      message: '启用后，华为账号云空间的备份会用你的口令再加密一层，服务端无法解密。\n恢复备份时若口令遗失将无法恢复云端备份（恢复码可代替）；恢复码也遗失则永久无法恢复。',
-      primaryButton: { value: '取消', action: () => {} },
-      secondaryButton: { value: '继续', action: () => { this.enableL2(); } },
-    });
+    this.openDialog('启用云端备份加密（L2）？',
+      '启用后，华为账号云空间的备份会用你的口令再加密一层，服务端无法解密。\n恢复备份时若口令遗失将无法恢复云端备份（恢复码可代替）；恢复码也遗失则永久无法恢复。',
+      '继续', 'l2_enable', false);
   }
 
   private async enableL2(): Promise<void> {
@@ -1257,31 +1287,16 @@ struct Index {
             if (this.cloudMeta === '云端无备份') {
               this.doUpload(false);
             } else {
-              AlertDialog.show({
-                title: '服务器上已存在备份',
-                message: '覆盖后旧备份将被替换，且无法找回。是否覆盖？',
-                primaryButton: { value: '取消', action: () => {} },
-                secondaryButton: { value: '覆盖上传', fontColor: '#E84026', action: () => { this.authThen(this.chooseAuthTypes(), () => { this.doUpload(true); }); } },
-              });
+              this.openDialog('服务器上已存在备份', '覆盖后旧备份将被替换，且无法找回。是否覆盖？', '覆盖上传', 'upload_overwrite', true);
             }
           })
         Button('从云端恢复（覆盖本机）').width('100%').height(44).margin({ top: 10 })
           .onClick(() => {
-            AlertDialog.show({
-              title: '用云端备份覆盖本机？',
-              message: '本机现有条目将被删除并替换为云端的条目。此操作无法撤销。',
-              primaryButton: { value: '取消', action: () => {} },
-              secondaryButton: { value: '覆盖本机', fontColor: '#E84026', action: () => { this.authThen(this.chooseAuthTypes(), () => { this.doRestore(); }); } },
-            });
+            this.openDialog('用云端备份覆盖本机？', '本机现有条目将被删除并替换为云端的条目。此操作无法撤销。', '覆盖本机', 'restore_overwrite', true);
           })
         Button('删除云端备份').width('100%').height(44).margin({ top: 10 }).backgroundColor('#FFFFFF').fontColor('#E84026')
           .onClick(() => {
-            AlertDialog.show({
-              title: '删除云端备份？',
-              message: '将删除华为账号云端的备份。本机条目不受影响。删除后云端备份无法恢复。',
-              primaryButton: { value: '取消', action: () => {} },
-              secondaryButton: { value: '删除', fontColor: '#E84026', action: () => { this.authThen(this.chooseAuthTypes(), () => { this.doDeleteCloud(); }); } },
-            });
+            this.openDialog('删除云端备份？', '将删除华为账号云端的备份。本机条目不受影响。删除后云端备份无法恢复。', '删除', 'delete_cloud', true);
           })
       }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
     }.width('100%').height('100%').backgroundColor('#F1F3F5')
@@ -1471,12 +1486,7 @@ struct Index {
           }
           Button('关闭 L2').width('100%').margin({ top: 20 }).backgroundColor('#FFFFFF').fontColor('#E84026')
             .onClick(() => {
-              AlertDialog.show({
-                title: '关闭隐私口令（L2）？',
-                message: '关闭前需输入当前口令。关闭后之后上传走 L1；云端现有 L2 备份在下次覆盖前仍需口令；恢复码作废。',
-                primaryButton: { value: '取消', action: () => {} },
-                secondaryButton: { value: '继续', fontColor: '#E84026', action: () => { this.disableL2(); } },
-              })
+              this.openDialog('关闭隐私口令（L2）？', '关闭前需输入当前口令。关闭后之后上传走 L1；云端现有 L2 备份在下次覆盖前仍需口令；恢复码作废。', '继续', 'l2_disable', true);
             })
         }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
       }
@@ -1551,6 +1561,27 @@ struct Index {
         }
         .width('100%').height('100%').alignItems(HorizontalAlign.End)
         .onClick(() => { this.plusMenuOpen = false; })
+      }
+
+      if (this.dlgOpen) {
+        Column() {
+          Column() {
+            Text(this.dlgTitle).fontSize(18).fontWeight(FontWeight.Medium).fontColor('#182431')
+              .width('100%').textAlign(TextAlign.Start)
+            Text(this.dlgMessage).fontSize(14).fontColor('#5E6670').lineHeight(22)
+              .width('100%').textAlign(TextAlign.Start).margin({ top: 12 })
+            Row() {
+              Button('取消').layoutWeight(1).height(42).backgroundColor('#F1F3F5').fontColor('#182431')
+                .onClick(() => { this.dlgOpen = false; })
+              Button(this.dlgConfirm).layoutWeight(1).height(42).margin({ left: 12 })
+                .backgroundColor(this.dlgDanger ? '#E84026' : '#0A59F7').fontColor('#FFFFFF')
+                .onClick(() => { this.runDialogAction(); })
+            }.width('100%').margin({ top: 20 })
+          }
+          .width('86%').padding(24).backgroundColor('#FFFFFF').borderRadius(20).alignItems(HorizontalAlign.Start)
+        }
+        .width('100%').height('100%').justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Center)
+        .backgroundColor('#66000000')
       }
 
       if (!this.locked && this.antiPeepHidden) {
