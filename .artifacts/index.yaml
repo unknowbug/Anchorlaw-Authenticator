@@ -110,3 +110,9 @@ entries:
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.13：补 P0 画板 28-34（L2 已启用/关闭确认、恢复码输入、不兼容提示、关于、隐私政策、导出留痕）；34 画板'
+  - id: 'ui-design:mockups-v0.14'
+    path: '../../design/README.md'
+    kind: mockup
+    status: draft
+    target_module: unassigned
+    note: 'UI 稿 v0.14：修正防窥蒙层文案；恢复码页允许截屏（独立整页）；补 L2 相关画板 35-39（锁定高敏详情、改口令、需启用L2、关高敏确认、无ATL4人脸门控）'

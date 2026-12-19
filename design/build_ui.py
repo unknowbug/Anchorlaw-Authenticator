@@ -602,6 +602,7 @@ def screen_recovery(p):
     ch += icon_back(16, 50, p["t1"])
     ch.append(T(48, 50, "恢复码 · 仅显示这一次", 20, p["t1"], weight=FONT_SEMI))
     ch.append(T(20, 104, "请抄下并离线保存；恢复备份时若隐私口令与恢复码都已遗失，高敏条目无法恢复。", 13, p["t2"], w=W - 40, lh=20))
+    ch.append(T(20, 148, "本页允许截屏保存。", 12, p["t3"]))
     ch.append(R(24, 160, W - 48, 148, p["surface"], r=18))
     ch.append(T(24, 196, "3F2A 9C1B 77E0 45D8", 21, p["t1"], fam=MONO, weight=FONT_SEMI, w=W - 48, align="center", ls=1))
     ch.append(T(24, 236, "B1C4 0A99 F3D2 6E71", 21, p["t1"], fam=MONO, weight=FONT_SEMI, w=W - 48, align="center", ls=1))
@@ -789,6 +790,89 @@ def screen_transfer_qr(p):
     return ch
 
 
+def input_field_ph(p, y, label, placeholder):
+    return input_field(p, y, label, placeholder)
+
+
+def screen_locked_tier_detail(p):
+    """tier=2 条目在 L2 未解锁时的详情页：码区显示锁定占位。"""
+    ch = status_bar(p)
+    ch += icon_back(16, 50, p["t1"])
+    ch.append(T(48, 50, "AWS", 20, p["t1"], weight=FONT_SEMI))
+    ch.append(E(W / 2 - 44, 140, 88, 88, fill=p["brand_tint"]))
+    ch += icon_lock(W / 2 - 18, 162, p["brand"], 36)
+    ch.append(T(0, 250, "此条目已启用高敏（二级加密）", 14, p["t2"], w=W, align="center"))
+    ch.append(T(0, 286, "••• •••", 44, p["t1"], weight=FONT_SEMI, fam=MONO, w=W, align="center"))
+    ch.append(T(0, 352, "输入隐私口令后显示验证码", 12, p["t3"], w=W, align="center"))
+    ch.append(R(80, 396, 200, 44, p["brand"], r=22))
+    ch.append(T(80, 407, "输入口令解锁", 15, p["on_brand"], weight=FONT_SEMI, w=200, align="center"))
+    ch.append(R(16, 480, W - 32, 64, p["surface"], r=18))
+    ch.append(T(32, 502, "高敏（二级加密）", 14, p["t2"]))
+    ch += switch(p, W - 32 - 46, 499, on=True)
+    ch.append(R(16, 564, W - 32, 48, p["surface"], r=18))
+    ch.append(T(0, 576, "删除条目", 15, p["danger"], w=W, align="center"))
+    return ch
+
+
+def screen_l2_change_passphrase(p):
+    ch = status_bar(p)
+    ch += icon_back(16, 50, p["t1"])
+    ch.append(T(48, 50, "修改隐私口令", 20, p["t1"], weight=FONT_SEMI))
+    ch.append(T(20, 104, "修改后旧口令与旧恢复码立即失效。", 13, p["t2"], w=W - 40))
+    ch += input_field(p, 150, "当前口令", "输入当前隐私口令")
+    ch += input_field(p, 232, "新口令", "至少 10 个字符")
+    ch += input_field(p, 314, "确认新口令", "再次输入新口令")
+    ch.append(T(20, 396, "建议至少 10 个字符", 12, p["t3"]))
+    ch.append(R(20, 444, 20, 20, "#00000000", r=5, stroke=p["t3"], sw=1.6))
+    ch.append(T(50, 442, "我已知晓：忘记口令只能通过恢复码找回；新恢复码将替代旧恢复码，旧恢复码立即作废。",
+                12, p["t2"], w=W - 72, lh=18))
+    ch.append(R(16, 724, W - 32, 48, p["brand"], r=24))
+    ch.append(T(16, 737, "下一步", 16, p["on_brand"], weight=FONT_SEMI, w=W - 32, align="center"))
+    return ch
+
+
+def screen_l2_needs_enable(p):
+    """详情页开启高敏但 L2 未启用 → 引导到设置启用。"""
+    ch = screen_detail(p, tier_on=False)
+    ch.append(R(0, 0, W, H, "#0000008C"))
+    dx, dy, dw, dh = 28, 236, 304, 290
+    ch.append(R(dx, dy, dw, dh, p["surface"], r=20))
+    ch.append(T(dx + 24, dy + 24, "需要先启用隐私口令", 17, p["t1"], weight=FONT_SEMI))
+    ch.append(T(dx + 24, dy + 62,
+                "开启高敏（二级加密）前，需要先设置隐私口令并抄写恢复码。\n是否现在去启用？",
+                13, p["t2"], w=dw - 48, lh=21))
+    ch.append(R(dx + 24, dy + 176, dw - 48, 0.5, p["divider"]))
+    ch.append(R(dx + dw / 2, dy + 190, 0.5, 42, p["divider"]))
+    ch.append(T(dx, dy + 202, "取消", 16, p["t2"], w=dw / 2, align="center"))
+    ch.append(T(dx + dw / 2, dy + 202, "去启用", 16, p["brand"], weight=FONT_SEMI, w=dw / 2, align="center"))
+    return ch
+
+
+def screen_tier_off_confirm(p):
+    ch = screen_detail(p, tier_on=True)
+    ch.append(R(0, 0, W, H, "#0000008C"))
+    dx, dy, dw, dh = 28, 236, 304, 300
+    ch.append(R(dx, dy, dw, dh, p["surface"], r=20))
+    ch.append(T(dx + 24, dy + 24, "关闭高敏（二级加密）？", 17, p["t1"], weight=FONT_SEMI))
+    ch.append(T(dx + 24, dy + 62,
+                "关闭后，该条目将用普通密钥重新加密，降级为普通条目；之后的云端备份（L1）服务端可解密该条目。\n此操作无法撤销。",
+                13, p["t2"], w=dw - 48, lh=21))
+    ch.append(R(dx + 24, dy + 186, dw - 48, 0.5, p["divider"]))
+    ch.append(R(dx + dw / 2, dy + 200, 0.5, 42, p["divider"]))
+    ch.append(T(dx, dy + 212, "取消", 16, p["t2"], w=dw / 2, align="center"))
+    ch.append(T(dx + dw / 2, dy + 212, "关闭高敏", 16, p["danger"], weight=FONT_SEMI, w=dw / 2, align="center"))
+    return ch
+
+
+def screen_gate_no_face(p):
+    """门控：设备不支持 ATL4 人脸时的兼容说明（不显示人脸选项）。"""
+    ch = screen_gate(p)
+    ch.append(R(20, 596, W - 40, 56, p["surface"], r=14))
+    ch.append(T(34, 608, "当前设备未提供支付级人脸（ATL4）验证，", 12, p["t2"]))
+    ch.append(T(34, 626, "已仅显示指纹 / PIN。", 12, p["t2"]))
+    return ch
+
+
 def screen_l2_enabled(p):
     """设置 → 隐私口令（L2）已启用状态页。"""
     ch = status_bar(p)
@@ -951,7 +1035,7 @@ def screen_antipeep_mask(p):
     ch.append(E(W / 2 - 36, 250, 72, 72, fill=p["brand_tint"]))
     ch += icon_lock(W / 2 - 18, 268, p["brand"], 36)
     ch.append(T(0, 350, "检测到有人注视屏幕", 18, p["t1"], weight=FONT_SEMI, w=W, align="center"))
-    ch.append(T(40, 384, "二维码已隐藏。请移开视线后再查看。", 13, p["t2"], w=W - 80, align="center", lh=20))
+    ch.append(T(40, 384, "二维码已隐藏，请确认安全后再查看。", 13, p["t2"], w=W - 80, align="center", lh=20))
     ch.append(R(16, 724, W - 32, 48, p["brand"], r=24))
     ch.append(T(16, 737, "关闭", 16, p["on_brand"], weight=FONT_SEMI, w=W - 32, align="center"))
     return ch
@@ -1031,6 +1115,11 @@ SCREENS = [
     ("32_About", lambda p: screen_about(p), LIGHT),
     ("33_PrivacyPolicy", lambda p: screen_privacy(p), LIGHT),
     ("34_ExportAuditLog", lambda p: screen_audit_log(p), LIGHT),
+    ("35_LockedTierDetail", lambda p: screen_locked_tier_detail(p), LIGHT),
+    ("36_L2ChangePassphrase", lambda p: screen_l2_change_passphrase(p), LIGHT),
+    ("37_L2NeedsEnable", lambda p: screen_l2_needs_enable(p), LIGHT),
+    ("38_TierOffConfirm", lambda p: screen_tier_off_confirm(p), LIGHT),
+    ("39_GateNoFaceATL4", lambda p: screen_gate_no_face(p), LIGHT),
 ]
 
 

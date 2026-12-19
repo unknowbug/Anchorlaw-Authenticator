@@ -1,4 +1,4 @@
-# UI 设计稿 v0.13（FigCraft）
+# UI 设计稿 v0.14（FigCraft）
 
 产品英文名：**Anchorlaw-Authenticator**（中文暂用「AA 验证器」）。主界面沿用微软验证器的卡片列表骨架，配色为项目 token（鸿蒙蓝 #0A59F7）。
 
@@ -6,7 +6,7 @@
 
 | 路径 | 说明 |
 |---|---|
-| `figcraft/Anchorlaw-Authenticator-v0.13.figcraft` | 设计源文件（34 个画板，可在 FigCraft 桌面端打开继续编辑；副本在 ~/Documents/） |
+| `figcraft/Anchorlaw-Authenticator-v0.14.figcraft` | 设计源文件（39 个画板，可在 FigCraft 桌面端打开继续编辑；副本在 ~/Documents/） |
 | `scripts/screens.json` | FigCraft 命令脚本（由 `build_ui.py` 生成） |
 | `build_ui.py` | 生成器：改布局/文案后重跑 |
 | `exports/*.png` | 每个画板一张 360×800 渲染图 |
@@ -50,6 +50,11 @@
 | 32_About | 关于验证器 |
 | 33_PrivacyPolicy | 隐私政策正文 |
 | 34_ExportAuditLog | 导出留痕（只增不删，随系统云备份同步） |
+| 35_LockedTierDetail | 高敏条目在 L2 未解锁时的详情：码区锁定占位 + 输入口令解锁 |
+| 36_L2ChangePassphrase | 修改隐私口令（当前口令 + 新口令 + 确认 + 知晓勾选） |
+| 37_L2NeedsEnable | 详情页开高敏但 L2 未启用 → 引导去启用 |
+| 38_TierOffConfirm | 关闭某条高敏（降级为 L1 前确认） |
+| 39_GateNoFaceATL4 | 门控：设备不支持 ATL4 人脸时的兼容说明（不显示人脸选项） |
 
 ## 关键规则（本稿已画进图里）
 
@@ -62,7 +67,10 @@
 - **本机有数据 + 云端有备份**：不自动下载/合并；登录后弹出数据对照提醒窗（本机 N 条 / 云端 M 条 + 备份时间）→ 保持本机（默认）或 用云端覆盖（二次确认，说明会删除本机 N 条）。备份页改为「数据情况」：本机条目 / 云端备份 / 上次备份。
 - **迁移**：Google 兼容迁移二维码（otpauth-migration）+ 单条 otpauth://；V1 不做本地文件导出导入。
 - **二维码展示页**：强制系统 PIN 认证后才生成；`setWindowPrivacyMode(true)`（需 `ohos.permission.PRIVACY_WINDOW`）成功后才渲染；**不设倒计时自动关闭**（与 Google/Microsoft 验证器一致），离开/切后台/锁屏立即失效；不落盘、不进剪贴板、不写日志。
-- **防窥保护**：`@kit.DeviceSecurityKit` 的 `dlpAntiPeep`（系统前置摄像头感知，需用户在系统设置开启、仅部分设备支持）；检测到窥视 → 立即蒙层隐藏敏感内容（二维码/码/恢复码/口令）；不支持时不显示该 chip、正常展示。
+- **防窥保护**：`@kit.DeviceSecurityKit` 的 `dlpAntiPeep`（系统前置摄像头感知，需用户在系统设置开启、仅部分设备支持）；检测到窥视 → 立即蒙层隐藏敏感内容，文案「二维码已隐藏，请确认安全后再查看。」；不支持时不显示该 chip、正常展示。
+- **恢复码页例外**：10_RecoveryCode 允许截屏（不启用窗口隐私模式），但为独立整页、只含恢复码与说明，不带任何账号/发行方/口令信息；防窥保护仍启用。
+- **账号绑定（C7）**：本机 vault 记录最近绑定的华为账号 openid；换账号登录后，上传前必须二次确认「本机数据上次属于账号 A，上传到账号 B 会把 A 的条目备份到 B 的云端」，默认取消。退出登录≠删除云端备份。
+- **设备兼容提示**：设备不支持 ATL4 人脸时门控显示说明（39_GateNoFaceATL4），不出现人脸选项。C16 保留「从相册选择」。
 - **剪贴板**：复制 TOTP 码后 30 秒用系统剪贴板 `clearData/clearDataSync` 主动清空（先校验仍为本应用写入的内容）；不做自建存储。
 - **显示一次性密码开关**：不持久化，锁定/重启复位为关；**L2 解锁会话**保持到锁屏/退后台；**免重复认证**默认关闭。
 - **超级隐私模式**：订阅 `superPrivacyMode` 状态；开启时扫码相关页面显示「相机不可用」提示条（27_SuperPrivacyNotice）。
@@ -75,9 +83,9 @@
 ```bash
 python3 design/build_ui.py
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  run design/scripts/screens.json --out design/figcraft/Anchorlaw-Authenticator-v0.13.figcraft
+  run design/scripts/screens.json --out design/figcraft/Anchorlaw-Authenticator-v0.14.figcraft
 flatpak run --filesystem=/home/Black/work --command=figcraft-cli ai.storyteller.figcraft \
-  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/Anchorlaw-Authenticator-v0.13.figcraft
+  export --node 02_Vault --out design/exports/02_Vault.png design/figcraft/Anchorlaw-Authenticator-v0.14.figcraft
 ```
 
 ## 设计 token
