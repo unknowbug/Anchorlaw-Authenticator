@@ -575,7 +575,11 @@ struct Index {
 
   private async checkCloudOnUnlock(): Promise<void> {
     if (this.backup === null) return;
+    // 只在首次（新设备/首次登录本账号）做一次云端一致性检查；之后解锁不再弹窗。
+    if (this.settings.cloudCheckDone) return;
     const m = await this.backup.getMeta(this.devOpenid());
+    this.settings.cloudCheckDone = true;
+    if (this.store !== null) await this.store.saveSettings(this.settings);
     if (m === null) return;
     if (this.items.length === 0) {
       if (m.tier === 'L2' && !this.l2Unlocked) {
@@ -1208,6 +1212,8 @@ struct Index {
     this.l2Recovery = '';
     this.vaultId = '';
     await this.loadVaultData();
+    this.settings.cloudCheckDone = true;
+    if (this.store !== null) await this.store.saveSettings(this.settings);
     this.page = 'vault';
     promptAction.showToast({ message: '已清空本机数据' });
   }

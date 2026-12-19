@@ -59,6 +59,7 @@ export class VaultStore {
       lastAccountOpenid: typeof s.lastAccountOpenid === 'string' ? s.lastAccountOpenid : '',
       lastBackupAt: typeof s.lastBackupAt === 'number' ? s.lastBackupAt : 0,
       autoSort: s.autoSort !== false,
+      cloudCheckDone: s.cloudCheckDone === true,
     };
   }
 
