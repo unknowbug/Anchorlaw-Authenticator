@@ -56,10 +56,7 @@ export class VaultStore {
     return {
       graceSeconds: typeof s.graceSeconds === 'number' ? s.graceSeconds : d.graceSeconds,
       l2Enabled: s.l2Enabled === true,
-      lastAccountOpenid: typeof s.lastAccountOpenid === 'string' ? s.lastAccountOpenid : '',
-      lastBackupAt: typeof s.lastBackupAt === 'number' ? s.lastBackupAt : 0,
       autoSort: s.autoSort !== false,
-      cloudCheckDone: s.cloudCheckDone === true,
     };
   }
 
@@ -125,26 +122,6 @@ export class VaultStore {
     }
   }
 
-  async getOrCreateDevOpenid(): Promise<string> {
-    const p = await preferences.getPreferences(this.ctx, 'aa_account');
-    let v = await p.get('openid', '') as string;
-    if (v.length === 0) {
-      v = 'dev-' + util.generateRandomUUID(false);
-      await p.put('openid', v);
-      await p.flush();
-    }
-    return v;
-  }
-
-
-  async getApiBase(): Promise<string> {
-    try {
-      const p = await preferences.getPreferences(this.ctx, 'aa_config');
-      return await p.get('api_base', '') as string;
-    } catch (e) {
-      return '';
-    }
-  }
 
   async clearLocal(): Promise<void> {
     const p = await this.getPrefs();

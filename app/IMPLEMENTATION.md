@@ -132,3 +132,10 @@
 - App 调用 `dlpAntiPeep.isDlpAntiPeepSwitchOn/getDlpAntiPeepInfo/on` 时系统报 `CheckAntiPeepPermission: call without permission ohos.permission.DLP_GET_HIDE_STATUS` → 一直 `antiPeep=off`。
 - 把 `DLP_GET_HIDE_STATUS` 写入 `module.json5` 后 `hdc install` 失败 `9568289 grant request permissions failed`：该权限是受限权限，普通应用需 ACL 审批。已撤回权限申请并恢复安装。
 - 因此：**HIDE 遮罩交给系统级防窥（用户按应用授权）**；App 不申请该权限、不自绘蒙层（代码调用仍容错静默降级）。窗口隐私模式（禁截屏/录屏）仍由 `setWindowPrivacyMode` 正常生效（已验）。
+
+
+## Round 39–40：纯系统云空间路线（D48）
+
+- 删除：`service/cloud-http.ets`、`service/cloud-transport.ets`、`service/huawei-account.ets`；Index 中的 Account Kit 登录/退出/脱敏 openid、`doUpload/doRestore/doDeleteCloud/refreshBackupMeta/checkCloudOnUnlock/unlockCloudL2*`、`cloudAuthTypes/DEV_CLOUD_AUTH_ALL`、`cloudBusy`；AppSettings 的 `lastAccountOpenid/lastBackupAt/cloudCheckDone`；`VaultStore.getOrCreateDevOpenid/getApiBase`；`module.json5` 的 `client_id` metadata。
+- 保留：系统云空间备份（`EntryBackupAbility` + `backup_config.json` includes `files/cloudbackup/`）、`BackupController`（仅 buildCloudSpaceContainer / unlockL2FromContainer / restoreFromContainer）、`cloud-space.ts` 文件读写、L2 隐私口令全功能（启用/解锁/恢复码/修改/关闭/退避，D46 的仅 PIN 规则随云端操作删除而失效）、迁移二维码、其他本机功能。
+- 备份页只保留「系统云备份（华为云空间）」区：写入系统云备份 / 从系统云备份恢复；设置页移除「华为账号」行。

@@ -61,6 +61,7 @@ platform: HarmonyOS 6.0.0 (API 20)+ / ArkTS / ArkUI Stage 模型
 | D40 | **云端操作**（删除云端备份、用云端覆盖本机、上传云端备份含首次上传）→ 确认框 + 系统身份验证，**仅限 PIN（不允许人脸/指纹，见 D46）**；取消/失败不执行 |
 | D46 | （人类 2026-12-20 指令）所有云端操作——上传、恢复、删除、数据对照时的云端覆盖——系统身份验证**只能是 PIN**，不提供人脸/指纹选项，防止误操作或被他人操作；本机门控仍按 D1（人脸 ATL4/指纹/PIN） |
 | D47 | （2026-12-20 实测）防窥保护由系统级开关 + 应用授权生效，HIDE 遮罩由系统施加，不要求 App 申请权限；`@hms.security.dlpAntiPeep` 的查询/自绘蒙层 API 需要受限权限 `ohos.permission.DLP_GET_HIDE_STATUS`（普通应用安装即失败 9568289），因此 App **不申请**该权限，`antiPeep.*` 调用失败时静默降级（`antiPeep=off`，不自绘蒙层）；App 侧只保留窗口隐私模式（防截屏）与系统级防窥授权指引 |
+| D48 | （2026-12-20 人类指令·纯系统云空间路线）云备份只由华为云空间系统备份承担（`BackupExtensionAbility` + `backup_config.json` 备份 `files/cloudbackup/backup.json`，内容为 L2 隐私口令加密容器）；**删除** Account Kit 登录/华为账号行、自建后端（Stub/HTTP transport、session/attestation、上传/恢复/删除云端 UI、L1 分支、cloudCheckDone 等）全部代码与文案；备份页只保留「写入系统云备份 / 从系统云备份恢复」 |
 | D41 | 删除条目：详情右上「⋯」→ 44_ItemMore → 删除条目 → 41 确认框（仅二次提醒，不做 PIN/生物验证）→ 直接删除 |
 | D42 | 清空本机数据：42 确认框（仅二次确认，不做系统认证） |
 | D43 | 条目不可编辑，只能删除（无编辑页/无替换密钥） |

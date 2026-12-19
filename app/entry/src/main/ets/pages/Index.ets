@@ -14,13 +14,10 @@ import { hmacFn, randomBytes } from '../core/crypto-harmony';
 import { L2Service } from '../service/l2-service';
 import { MigrationItem, buildMigrationUris, buildMigrationUrisWithStats, parseMigrationUri, parseOtpAuthUri, formatOtpAuthUri, OtpAuthParam } from '../core/migration';
 import { SystemSecurity, AntiPeepMonitor, SuperPrivacyMonitor } from '../service/system-security';
-import { StubCloudTransport, CloudTransport } from '../service/cloud-transport';
-import { HttpCloudTransport } from '../service/cloud-http';
-import { loginWithHuaweiID } from '../service/huawei-account';
+import { writeCloudSpaceBackup, hasCloudSpaceBackup, readCloudSpaceBackup } from '../service/cloud-space';
+import { BackupContainer, validateContainer } from '../core/backup';
 import { BackupController } from '../service/backup-controller';
 
-// 云端操作身份验证：false = 仅 PIN（D46，默认）；true 仅用于临时验证
-const DEV_CLOUD_AUTH_ALL = false;
 
 interface CodeView {
   id: string;
@@ -119,20 +116,18 @@ struct Index {
   @State transferUris: string[] = [];
   @State transferIdx: number = 0;
   @State transferSkipped: number = 0;
-  @State accountLoginBusy: boolean = false;
+  @State cloudSpaceHas: boolean = false;
+  @State cloudSpacePending: boolean = false;
   @State antiPeepHidden: boolean = false;
   @State superPrivacyOn: boolean = false;
   @State searchOpen: boolean = false;
   @State query: string = '';
   @State sortMode: boolean = false;
   @State sortDraft: TotpItem[] = [];
-  @State cloudMeta: string = '未查询';
-  @State cloudBusy: boolean = false;
   @StorageLink('aa.lockSignal') @Watch('onLockSignal') lockSignal: number = 0;
   @StorageLink('aa.fgSignal') @Watch('onFgSignal') fgSignal: number = 0;
   @State l2NewPass: string = '';
   @State l2RecoveryInput: string = '';
-  @State cloudL2Pending: boolean = false;
   @State l2Ack: boolean = false;
   @State l2Editing: boolean = false;
   @State l2CloseAsk: boolean = false;
@@ -153,7 +148,7 @@ struct Index {
   private l2: L2Service | null = null;
   private vaultId: string = '';
   private deviceId: string = '';
-  private devAccount: string = '';
+  private cloudSpaceContainer: BackupContainer | null = null;
   private antiPeep: AntiPeepMonitor = new AntiPeepMonitor();
   private superPriv: SuperPrivacyMonitor = new SuperPrivacyMonitor();
   private backup: BackupController | null = null;
@@ -199,7 +194,6 @@ struct Index {
     }
     this.vaultId = await this.store.getOrCreateVaultId();
     this.deviceId = await this.store.getOrCreateDeviceId();
-    this.devAccount = await this.store.getOrCreateDevOpenid();
     if (this.keys !== null) {
       this.l2 = new L2Service(getContext(this) as common.UIAbilityContext, this.keys, this.vaultId);
       try {
@@ -209,15 +203,7 @@ struct Index {
         this.l2Enabled = false;
         promptAction.showToast({ message: 'L2 状态读取失败' });
       }
-      const ctx2 = getContext(this) as common.UIAbilityContext;
-      let transport: CloudTransport = new StubCloudTransport(ctx2);
-      const apiBase = await this.store.getApiBase();
-      if (apiBase.length > 0) {
-        const httpT = new HttpCloudTransport(apiBase);
-        await httpT.loadSession(ctx2);
-        transport = httpT;
-      }
-      this.backup = new BackupController(ctx2, this.store, this.l2, transport, this.vaultId, this.deviceId);
+      this.backup = new BackupController(this.store, this.l2, this.vaultId, this.deviceId);
     }
     this.startTimer();
     await this.refreshCodes();
@@ -655,36 +641,6 @@ struct Index {
     this.antiPeepEnabled = await this.antiPeep.start((hidden: boolean) => { this.antiPeepHidden = hidden; });
     await this.superPriv.start((on: boolean) => { this.superPrivacyOn = on; });
     hilog.info(0x0000, 'AASec', 'antiPeep=%{public}s superPrivacy=%{public}s', this.antiPeepEnabled ? 'on' : 'off', this.superPrivacyOn ? 'on' : 'off');
-    await this.checkCloudOnUnlock();
-  }
-
-  private async checkCloudOnUnlock(): Promise<void> {
-    if (this.backup === null) return;
-    // 只在首次（新设备/首次登录本账号）做一次云端一致性检查；之后解锁不再弹窗。
-    if (this.settings.cloudCheckDone) return;
-    const m = await this.backup.getMeta(this.devOpenid());
-    this.settings.cloudCheckDone = true;
-    if (this.store !== null) await this.store.saveSettings(this.settings);
-    if (m === null) return;
-    if (this.items.length === 0) {
-      if (m.tier === 'L2' && !this.l2Unlocked) {
-        this.cloudL2Pending = true;
-        this.l2Error = '';
-        this.page = 'l2';
-        promptAction.showToast({ message: '云端有 L2 备份：请输入隐私口令解锁并恢复' });
-        return;
-      }
-      await this.doRestore();
-    } else {
-      this.openDialog('本机与云端都有数据',
-        '本机：' + this.items.length.toString() + ' 个条目\n云端：' + m.itemCount.toString() + ' 个条目（' + m.tier + '）\n\n不会自动合并或覆盖。请选择如何处理：',
-        '用云端覆盖', 'restore_overwrite', true);
-    }
-  }
-
-  private cloudAuthTypes(): userAuth.UserAuthType[] {
-    if (DEV_CLOUD_AUTH_ALL) return this.chooseAuthTypes();
-    return [userAuth.UserAuthType.PIN];
   }
 
   private async authThen(types: userAuth.UserAuthType[], action: () => void): Promise<void> {
@@ -785,7 +741,6 @@ struct Index {
     this.singleUri = '';
     this.batchSeen.clear();
     this.l2Recovery = '';
-    this.cloudL2Pending = false;
     this.l2Pass = '';
     this.l2Pass2 = '';
     this.l2NewPass = '';
@@ -895,6 +850,187 @@ struct Index {
     .width('100%').height(this.showCodes ? 116 : 76).padding({ left: 16, right: 16, top: 16 })
     .backgroundColor('#FFFFFF').borderRadius(18).margin({ bottom: 10 })
     .onClick(() => { this.selectedId = it.id; this.page = 'detail'; })
+  }
+
+  private async ackRecovery(goSettings: boolean): Promise<void> {
+    this.l2Recovery = '';
+    const ok = await SystemSecurity.setPrivacyMode(getContext(this) as common.UIAbilityContext, true);
+    if (!ok) {
+      promptAction.showToast({ message: '隐私保护模式未能恢复，已锁定' });
+      this.lockNow();
+      return;
+    }
+    if (goSettings) this.page = 'settings';
+  }
+
+  private buildTransfer(): void {
+    this.authThen([userAuth.UserAuthType.PIN], () => { this.buildTransferNow(); });
+  }
+
+  private async changeL2Pass(): Promise<void> {
+    if (this.l2 === null) return;
+    this.l2Error = '';
+    try {
+      const code = await this.l2.changePassphrase(this.l2NewPass);
+      await SystemSecurity.setPrivacyMode(getContext(this) as common.UIAbilityContext, false);
+      let grouped = '';
+      for (let i = 0; i < code.length; i += 4) {
+        if (i > 0) grouped += ' ';
+        grouped += code.substring(i, i + 4);
+      }
+      this.l2Recovery = grouped;
+      this.l2NewPass = '';
+      promptAction.showToast({ message: '口令已修改；云端旧备份仍由旧口令保护，请手动上传覆盖' });
+    } catch (e) {
+      const m = (e as Error).message;
+      this.l2Error = m === 'L2_LOCKED' ? '请先解锁当前口令' : m;
+    }
+  }
+
+  private confirmEnableL2(): void {
+    this.openDialog('启用隐私口令（L2）？',
+      '启用后，写入系统云备份（华为云空间）的验证码备份会用隐私口令再加密一层。\n恢复备份时，如果隐私口令遗失，将无法恢复云端备份中的 2FA 数据。\n恢复码可代替口令；恢复码也遗失则永久无法恢复。\n下次写入系统云备份将使用 L2 加密容器。',
+      '继续', 'l2_enable', false);
+  }
+
+  private async cycleGrace(): Promise<void> {
+    const seq = [0, 15, 30, 60];
+    const idx = seq.indexOf(this.settings.graceSeconds);
+    const next = seq[(idx + 1) % seq.length];
+    this.settings.graceSeconds = next;
+    if (this.store !== null) await this.store.saveSettings(this.settings);
+  }
+
+  private async enableL2(): Promise<void> {
+    this.l2Error = '';
+    if (this.l2Pass !== this.l2Pass2) { this.l2Error = '两次输入不一致'; return; }
+    if (this.l2 === null) return;
+    this.l2Busy = true;
+    try {
+      const code = await this.l2.enable(this.l2Pass);
+      let grouped = '';
+      for (let i = 0; i < code.length; i += 4) {
+        if (i > 0) grouped += ' ';
+        grouped += code.substring(i, i + 4);
+      }
+      this.l2Recovery = grouped;
+      this.l2Enabled = true;
+      this.l2Unlocked = true;
+      this.l2Pass = '';
+      this.l2Pass2 = '';
+      SystemSecurity.setPrivacyMode(getContext(this) as common.UIAbilityContext, false);
+      this.settings.l2Enabled = true;
+      if (this.store !== null) await this.store.saveSettings(this.settings);
+      promptAction.showToast({ message: '已启用隐私口令（L2），可写入系统云备份' });
+    } catch (e) {
+      const msg = (e as Error).message;
+      this.l2Error = msg.length > 0 ? msg : '启用失败';
+    }
+    this.l2Busy = false;
+  }
+
+  private openDialog(title: string, message: string, confirmText: string, action: string, danger: boolean): void {
+    this.dlgTitle = title;
+    this.dlgMessage = message;
+    this.dlgConfirm = confirmText;
+    this.dlgAction = action;
+    this.dlgDanger = danger;
+    this.dlgOpen = true;
+  }
+
+  private runDialogAction(): void {
+    const a = this.dlgAction;
+    this.dlgOpen = false;
+    if (a === 'import_migration') {
+      let arr = this.batchSeen.get(this.pendingBatchId);
+      if (arr === undefined) { arr = []; }
+      arr.push(this.pendingBatchIndex);
+      this.batchSeen.set(this.pendingBatchId, arr);
+      if (this.batchSeen.size > 8) this.batchSeen.clear();
+      this.importMigration(this.pendingMigration);
+    } else if (a === 'delete_item') {
+      this.deleteSelected();
+    } else if (a === 'clear_local') {
+      this.clearLocal();
+    } else if (a === 'l2_enable') {
+      this.enableL2();
+    } else if (a === 'l2_disable') {
+      if (this.l2Pass.length === 0) {
+        this.l2CloseAsk = true;
+      } else {
+        this.disableL2();
+      }
+    }
+  }
+
+  private showSingleQr(): void {
+    const it = this.selectedItem();
+    if (it === null) return;
+    const p: OtpAuthParam = {
+      issuer: it.issuer, account: it.account, secret: it.secret,
+      algorithm: it.algorithm, digits: it.digits, period: it.period,
+    };
+    try {
+      this.singleUri = formatOtpAuthUri(p, decodeBase32(it.secret));
+      this.page = 'otpQr';
+    } catch (e) {
+      promptAction.showToast({ message: '无法生成单条二维码' });
+    }
+  }
+
+  private async unlockL2(): Promise<void> {
+    if (this.l2 === null) return;
+    this.l2Busy = true;
+    this.l2Error = '';
+    const wait = await this.l2.getBackoffRemaining();
+    if (wait > 0) {
+      this.l2Error = '多次错误，请稍后再试（' + Math.ceil(wait / 1000).toString() + ' 秒）';
+      this.l2Busy = false;
+      return;
+    }
+    const ok = await this.l2.unlock(this.l2Pass);
+    if (!ok) {
+      const left = await this.l2.getBackoffRemaining();
+      this.l2Error = left > 0 ? '多次错误，请稍后再试（' + Math.ceil(left / 1000).toString() + ' 秒）' : '口令错误';
+    }
+    this.l2Unlocked = ok;
+    this.l2Pass = '';
+    this.l2Busy = false;
+  }
+
+  private async unlockL2ByRecovery(): Promise<void> {
+    if (this.l2 === null) return;
+    this.l2Error = '';
+    const ok = await this.l2.unlockWithRecovery(this.l2RecoveryInput);
+    if (!ok) this.l2Error = '恢复码错误';
+    this.l2Unlocked = ok;
+    this.l2RecoveryInput = '';
+  }
+
+
+  private async disableL2(): Promise<void> {
+    if (this.l2 === null) return;
+    if (this.l2Pass.length === 0) {
+      this.l2Error = '请输入当前口令后再关闭 L2';
+      promptAction.showToast({ message: '请输入当前口令后再关闭 L2' });
+      return;
+    }
+    const okNow = await this.l2.unlock(this.l2Pass);
+    if (!okNow) {
+      this.l2Error = '口令错误';
+      return;
+    }
+    await this.l2.disable();
+    this.l2Enabled = false;
+    this.l2Unlocked = false;
+    this.l2Pass = '';
+    this.l2Pass2 = '';
+    this.l2NewPass = '';
+    this.l2Recovery = '';
+    this.l2CloseAsk = false;
+    this.settings.l2Enabled = false;
+    if (this.store !== null) await this.store.saveSettings(this.settings);
+    promptAction.showToast({ message: '已关闭隐私口令（L2）' });
   }
 
   @Builder
@@ -1172,13 +1308,6 @@ struct Index {
     .onClick(action)
   }
 
-  private backupTimeLabel(): string {
-    if (this.settings.lastBackupAt <= 0) return '未备份';
-    const d = new Date(this.settings.lastBackupAt);
-    const pad = (n: number): string => n < 10 ? '0' + n.toString() : n.toString();
-    return '上次成功 ' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
-  }
-
   @Builder
   settingsView() {
     Column() {
@@ -1189,9 +1318,7 @@ struct Index {
       Scroll() {
         Column() {
           Column() {
-            this.settingsRow('华为账号', this.settings.lastAccountOpenid.length > 0 ? '已登录' : '未绑定', () => { this.page = 'backup'; this.refreshBackupMeta(); })
-            Divider().color('#E5E7EA').margin({ left: 16, right: 16 })
-            this.settingsRow('备份与恢复', this.backupTimeLabel(), () => { this.page = 'backup'; this.refreshBackupMeta(); })
+            this.settingsRow('备份与恢复', '', () => { this.page = 'backup'; })
             Divider().color('#E5E7EA').margin({ left: 16, right: 16 })
             this.settingsRow('转移账户', '', () => { this.buildTransfer(); })
           }.backgroundColor('#FFFFFF').borderRadius(18).margin({ left: 16, right: 16 })
@@ -1282,71 +1409,8 @@ struct Index {
     this.l2Recovery = '';
     this.vaultId = '';
     await this.loadVaultData();
-    this.settings.cloudCheckDone = true;
-    if (this.store !== null) await this.store.saveSettings(this.settings);
     this.page = 'vault';
     promptAction.showToast({ message: '已清空本机数据' });
-  }
-
-  private devOpenid(): string {
-    return this.settings.lastAccountOpenid.length > 0 ? this.settings.lastAccountOpenid : this.devAccount;
-  }
-
-  private maskOpenid(): string {
-    const o = this.settings.lastAccountOpenid;
-    if (o.length <= 8) return o;
-    return o.substring(0, 4) + '****' + o.substring(o.length - 4);
-  }
-
-  private async loginHuaweiAccount(): Promise<void> {
-    if (this.accountLoginBusy) return;
-    this.accountLoginBusy = true;
-    try {
-      const state = 'aa-' + Date.now().toString();
-      const info = await loginWithHuaweiID(getContext(this) as common.UIAbilityContext, state);
-      this.settings.lastAccountOpenid = info.openid;
-      this.settings.cloudCheckDone = false;
-      if (this.store !== null) await this.store.saveSettings(this.settings);
-      const apiBase = this.store !== null ? await this.store.getApiBase() : '';
-      if (apiBase.length > 0 && info.authCode.length > 0) {
-        const http = new HttpCloudTransport(apiBase);
-        await http.loadSession(getContext(this) as common.UIAbilityContext);
-        await http.exchange(info.authCode, info.state, '');
-      }
-      promptAction.showToast({ message: '华为账号已登录' });
-      await this.refreshBackupMeta();
-      await this.checkCloudOnUnlock();
-    } catch (e) {
-      promptAction.showToast({ message: '登录失败：' + (e as Error).message });
-    }
-    this.accountLoginBusy = false;
-  }
-
-  private async logoutHuaweiAccount(): Promise<void> {
-    const apiBase = this.store !== null ? await this.store.getApiBase() : '';
-    if (apiBase.length > 0) {
-      try {
-        const http = new HttpCloudTransport(apiBase);
-        await http.loadSession(getContext(this) as common.UIAbilityContext);
-        await http.logout();
-      } catch (e) {
-        // ignore
-      }
-    }
-    this.settings.lastAccountOpenid = '';
-    if (this.store !== null) await this.store.saveSettings(this.settings);
-    await this.refreshBackupMeta();
-    promptAction.showToast({ message: '已退出华为账号（本机条目保留）' });
-  }
-
-  private async refreshBackupMeta(): Promise<void> {
-    if (this.backup === null) return;
-    const m = await this.backup.getMeta(this.devOpenid());
-    if (m === null) {
-      this.cloudMeta = '云端无备份';
-    } else {
-      this.cloudMeta = '云端备份：' + m.tier + ' · ' + m.itemCount.toString() + ' 个条目 · v' + m.version.toString();
-    }
   }
 
   private errText(m: string): string {
@@ -1361,54 +1425,84 @@ struct Index {
     return m;
   }
 
-  private async doUpload(overwrite: boolean): Promise<void> {
-    if (this.backup === null || this.cloudBusy) return;
-    this.cloudBusy = true;
-    try {
-      const tier = await this.backup.upload(this.devOpenid(), overwrite);
-      this.settings.lastBackupAt = Date.now();
-      if (this.store !== null) await this.store.saveSettings(this.settings);
-      promptAction.showToast({ message: '已上传备份（' + tier + '）' });
-    } catch (e) {
-      const m = (e as Error).message;
-      promptAction.showToast({ message: '上传失败：' + this.errText(m) });
+  private async writeCloudSpace(): Promise<void> {
+    if (this.l2 === null || this.backup === null) return;
+    if (!this.l2Enabled) {
+      promptAction.showToast({ message: '请先启用隐私口令（L2）' });
+      return;
     }
-    this.cloudBusy = false;
-    await this.refreshBackupMeta();
+    if (this.l2.getDek() === null) {
+      promptAction.showToast({ message: '请先到 L2 页解锁隐私口令' });
+      this.page = 'l2';
+      return;
+    }
+    try {
+      const c = await this.backup.buildCloudSpaceContainer();
+      writeCloudSpaceBackup(getContext(this) as common.UIAbilityContext, JSON.stringify(c));
+      this.cloudSpaceHas = true;
+      promptAction.showToast({ message: '已写入系统云备份目录，等待华为云空间自动备份' });
+    } catch (e) {
+      promptAction.showToast({ message: '生成云备份失败：' + this.errText((e as Error).message) });
+    }
   }
 
-  private async doRestore(): Promise<void> {
-    if (this.backup === null || this.cloudBusy) return;
-    this.cloudBusy = true;
-    try {
-      const n = await this.backup.restore(this.devOpenid());
-      this.vaultId = await this.store!.getOrCreateVaultId();
-      this.items = await this.store!.loadItems();
-      await this.refreshCodes();
-      promptAction.showToast({ message: '已恢复 ' + n.toString() + ' 个条目' });
-    } catch (e) {
-      const m = (e as Error).message;
-      promptAction.showToast({ message: '恢复失败：' + this.errText(m) });
+  private async restoreFromCloudSpace(): Promise<void> {
+    const ctx = getContext(this) as common.UIAbilityContext;
+    const txt = readCloudSpaceBackup(ctx);
+    if (txt.length === 0) {
+      promptAction.showToast({ message: '没有找到系统云备份' });
+      return;
     }
-    this.cloudBusy = false;
+    try {
+      const c = JSON.parse(txt) as BackupContainer;
+      validateContainer(c);
+      if (this.l2 !== null && this.l2.getDek() !== null && this.backup !== null) {
+        const n = await this.backup.restoreFromContainer(c);
+        this.vaultId = await this.store!.getOrCreateVaultId();
+        this.items = await this.store!.loadItems();
+        await this.refreshCodes();
+        promptAction.showToast({ message: '已从系统云备份恢复 ' + n.toString() + ' 个条目' });
+      } else {
+        this.cloudSpaceContainer = c;
+        this.cloudSpacePending = true;
+        this.l2Error = '';
+        this.page = 'l2';
+      }
+    } catch (e) {
+      promptAction.showToast({ message: '恢复失败：' + this.errText((e as Error).message) });
+    }
   }
 
-  private async doDeleteCloud(): Promise<void> {
-    if (this.backup === null) return;
-    try {
-      await this.backup.deleteCloud(this.devOpenid());
-      promptAction.showToast({ message: '已删除云端备份' });
-    } catch (e) {
-      promptAction.showToast({ message: '删除失败' });
+  private async unlockCloudSpace(): Promise<void> {
+    if (this.cloudSpaceContainer === null || this.l2 === null || this.backup === null) {
+      return;
     }
-    await this.refreshBackupMeta();
-  }
-
-  private cloudMetaShort(): string {
-    if (this.cloudMeta === '未查询') return '—';
-    if (this.cloudMeta === '云端无备份') return '无备份';
-    if (this.cloudMeta.indexOf('云端备份：') === 0) return this.cloudMeta.substring(5);
-    return this.cloudMeta;
+    this.l2Busy = true;
+    this.l2Error = '';
+    try {
+      const c = this.cloudSpaceContainer;
+      const ok = await this.backup.unlockL2FromContainer(c, this.l2Pass);
+      if (!ok) {
+        this.l2Error = '口令错误';
+      } else {
+        this.l2Enabled = true;
+        this.l2Unlocked = true;
+            this.cloudSpacePending = false;
+        this.settings.l2Enabled = true;
+        if (this.store !== null) await this.store.saveSettings(this.settings);
+        this.l2Pass = '';
+        const n = await this.backup.restoreFromContainer(c);
+        this.vaultId = await this.store!.getOrCreateVaultId();
+        this.items = await this.store!.loadItems();
+        await this.refreshCodes();
+        this.cloudSpaceContainer = null;
+        promptAction.showToast({ message: '已从系统云备份恢复 ' + n.toString() + ' 个条目' });
+        this.page = 'vault';
+      }
+    } catch (e) {
+      this.l2Error = '解锁失败';
+    }
+    this.l2Busy = false;
   }
 
   @Builder
@@ -1422,330 +1516,23 @@ struct Index {
 
       Scroll() {
         Column() {
-          Text('华为账号').fontSize(13).fontColor('#8A9099').width('100%').padding({ left: 20, top: 8, bottom: 6 })
+          Text('系统云备份（华为云空间）').fontSize(13).fontColor('#8A9099').width('100%').padding({ left: 20, top: 8, bottom: 6 })
           Column() {
-            if (this.settings.lastAccountOpenid.length > 0) {
-              Row() {
-                Column() {
-                  Text('已登录').fontSize(16).fontWeight(FontWeight.Medium).fontColor('#182431')
-                  Text('退出登录').fontSize(12).fontColor('#0A59F7').margin({ top: 2 })
-                    .onClick(() => { this.logoutHuaweiAccount(); })
-                }.alignItems(HorizontalAlign.Start).layoutWeight(1)
-                Text(this.maskOpenid()).fontSize(13).fontColor('#5E6670')
-              }.width('100%').height(68).alignItems(VerticalAlign.Center)
-            } else {
-              Row() {
-                Text('未登录').fontSize(16).fontWeight(FontWeight.Medium).fontColor('#182431').layoutWeight(1)
-                Button(this.accountLoginBusy ? '登录中…' : '登录华为账号').height(36).fontSize(14)
-                  .enabled(!this.accountLoginBusy)
-                  .onClick(() => { this.loginHuaweiAccount(); })
-              }.width('100%').height(68).alignItems(VerticalAlign.Center)
+            Text('把加密后的验证码备份写入云备份目录（需隐私口令 L2 已启用并解锁）。华为云空间在设备充电、连接 WLAN 并锁屏时自动备份到你的华为账号云空间；换机/重装后系统恢复应用数据，再在这里读回并输入隐私口令（或恢复码）解开。')
+              .fontSize(12).fontColor('#8A9099').lineHeight(18).width('100%')
+            Button('写入系统云备份').width('100%').height(48).borderRadius(24).fontSize(17).fontWeight(FontWeight.Medium)
+              .margin({ top: 10 }).onClick(() => { this.writeCloudSpace(); })
+            if (this.cloudSpaceHas) {
+              Button('从系统云备份恢复').width('100%').height(48).borderRadius(24).fontSize(17).fontWeight(FontWeight.Medium)
+                .margin({ top: 8 }).onClick(() => { this.restoreFromCloudSpace(); })
             }
-          }.backgroundColor('#FFFFFF').borderRadius(18).padding({ left: 16, right: 16 }).margin({ left: 16, right: 16 })
+          }.backgroundColor('#FFFFFF').borderRadius(18).padding({ left: 16, right: 16, top: 14, bottom: 14 }).margin({ left: 16, right: 16 })
 
-          Text('数据情况').fontSize(13).fontColor('#8A9099').width('100%').padding({ left: 20, top: 16, bottom: 6 })
-          Column() {
-            Row() {
-              Text('本机条目').fontSize(15).fontColor('#182431')
-              Blank()
-              Text(this.items.length.toString() + ' 个').fontSize(13).fontColor('#8A9099')
-            }.width('100%').height(44).alignItems(VerticalAlign.Center)
-            Divider().color('#E5E7EA')
-            Row() {
-              Text('云端备份').fontSize(15).fontColor('#182431')
-              Blank()
-              Text(this.cloudMetaShort()).fontSize(13).fontColor('#8A9099')
-            }.width('100%').height(44).alignItems(VerticalAlign.Center)
-            Divider().color('#E5E7EA')
-            Row() {
-              Text('上次备份').fontSize(15).fontColor('#182431')
-              Blank()
-              Text(this.settings.lastBackupAt > 0 ? this.backupTimeLabel().replace('上次成功 ', '') : '—').fontSize(13).fontColor('#8A9099')
-            }.width('100%').height(44).alignItems(VerticalAlign.Center)
-
-            Button(this.cloudBusy ? '处理中…' : '上传备份').width('100%').height(48).borderRadius(24).fontSize(17).fontWeight(FontWeight.Medium)
-              .margin({ top: 12 }).enabled(!this.cloudBusy)
-              .onClick(() => {
-                if (this.cloudMeta === '云端无备份') {
-                  this.authThen(this.cloudAuthTypes(), () => { this.doUpload(false); });
-                } else if (this.cloudMeta === '未查询') {
-                  this.refreshBackupMeta().then(() => {
-                    if (this.cloudMeta === '云端无备份') {
-                      this.authThen(this.cloudAuthTypes(), () => { this.doUpload(false); });
-                    } else {
-                      this.openDialog('服务器上已存在备份', '覆盖后旧备份将被替换，且无法找回。是否覆盖？', '覆盖上传', 'upload_overwrite', true);
-                    }
-                  });
-                } else {
-                  this.openDialog('服务器上已存在备份', '覆盖后旧备份将被替换，且无法找回。是否覆盖？', '覆盖上传', 'upload_overwrite', true);
-                }
-              })
-            Row() {
-              Text('从云端恢复').fontSize(14).fontColor('#0A59F7').layoutWeight(1).textAlign(TextAlign.Center)
-                .onClick(() => {
-                  this.openDialog('用云端备份覆盖本机？', '本机现有条目将被删除并替换为云端的条目。此操作无法撤销。', '覆盖本机', 'restore_overwrite', true);
-                })
-              Text('删除云端备份').fontSize(14).fontColor('#E84026').layoutWeight(1).textAlign(TextAlign.Center)
-                .onClick(() => {
-                  this.openDialog('删除云端备份？', '将删除华为账号云端的备份。本机条目不受影响。删除后云端备份无法恢复。', '删除', 'delete_cloud', true);
-                })
-            }.width('100%').margin({ top: 12 })
-          }.backgroundColor('#FFFFFF').borderRadius(18).padding({ left: 16, right: 16, top: 4, bottom: 14 }).margin({ left: 16, right: 16 })
-
-          Text('不会自动上传。上传或恢复前都会先确认覆盖。仅当本机为空且已登录时自动下载云端备份。系统云备份只同步导出留痕。')
+          Text('说明：备份文件由系统云备份（华为云空间）随设备数据自动上传，本应用不直接联网上传。系统云备份是否包含本应用由华为侧配置决定。')
             .fontSize(12).fontColor('#8A9099').lineHeight(18).width('100%').padding({ left: 20, right: 20, top: 16 })
-          Text('开发模拟云：当前使用本地存储模拟后端（未接入华为账号云端）。').fontSize(12).fontColor('#8A9099')
-            .width('100%').padding({ left: 20, right: 20, top: 6 })
         }.width('100%')
       }.layoutWeight(1)
     }.width('100%').height('100%').backgroundColor('#F1F3F5')
-  }
-
-  private async cycleGrace(): Promise<void> {
-    const seq = [0, 15, 30, 60];
-    const idx = seq.indexOf(this.settings.graceSeconds);
-    const next = seq[(idx + 1) % seq.length];
-    this.settings.graceSeconds = next;
-    if (this.store !== null) await this.store.saveSettings(this.settings);
-  }
-
-  private openDialog(title: string, message: string, confirmText: string, action: string, danger: boolean): void {
-    this.dlgTitle = title;
-    this.dlgMessage = message;
-    this.dlgConfirm = confirmText;
-    this.dlgAction = action;
-    this.dlgDanger = danger;
-    this.dlgOpen = true;
-  }
-
-  private runDialogAction(): void {
-    const a = this.dlgAction;
-    this.dlgOpen = false;
-    if (a === 'import_migration') {
-      let arr = this.batchSeen.get(this.pendingBatchId);
-      if (arr === undefined) { arr = []; }
-      arr.push(this.pendingBatchIndex);
-      this.batchSeen.set(this.pendingBatchId, arr);
-      if (this.batchSeen.size > 8) this.batchSeen.clear();
-      this.importMigration(this.pendingMigration);
-    } else if (a === 'delete_item') {
-      this.deleteSelected();
-    } else if (a === 'clear_local') {
-      this.clearLocal();
-    } else if (a === 'upload_overwrite') {
-      this.authThen(this.cloudAuthTypes(), () => { this.doUpload(true); });
-    } else if (a === 'restore_overwrite') {
-      this.authThen(this.cloudAuthTypes(), () => { this.doRestore(); });
-    } else if (a === 'delete_cloud') {
-      this.authThen(this.cloudAuthTypes(), () => { this.doDeleteCloud(); });
-    } else if (a === 'l2_enable') {
-      this.enableL2();
-    } else if (a === 'l2_disable') {
-      if (this.l2Pass.length === 0) {
-        this.l2CloseAsk = true;
-      } else {
-        this.disableL2();
-      }
-    }
-  }
-
-  private confirmEnableL2(): void {
-    this.openDialog('启用隐私口令（L2）？',
-      '启用后，华为账号云空间的备份会用隐私口令再加密一层。\n恢复备份时，如果隐私口令遗失，将无法恢复云端备份中的 2FA 数据。\n恢复码可代替口令；恢复码也遗失则永久无法恢复。\n下次上传将覆盖云端现有备份并标记为 L2。',
-      '继续', 'l2_enable', false);
-  }
-
-  private async enableL2(): Promise<void> {
-    this.l2Error = '';
-    if (this.l2Pass !== this.l2Pass2) { this.l2Error = '两次输入不一致'; return; }
-    if (this.l2 === null) return;
-    this.l2Busy = true;
-    try {
-      const code = await this.l2.enable(this.l2Pass);
-      let grouped = '';
-      for (let i = 0; i < code.length; i += 4) {
-        if (i > 0) grouped += ' ';
-        grouped += code.substring(i, i + 4);
-      }
-      this.l2Recovery = grouped;
-      this.l2Enabled = true;
-      this.l2Unlocked = true;
-      this.l2Pass = '';
-      this.l2Pass2 = '';
-      SystemSecurity.setPrivacyMode(getContext(this) as common.UIAbilityContext, false);
-      this.settings.l2Enabled = true;
-      if (this.store !== null) await this.store.saveSettings(this.settings);
-      promptAction.showToast({ message: '已启用 L2；请手动上传备份覆盖云端' });
-    } catch (e) {
-      const msg = (e as Error).message;
-      this.l2Error = msg.length > 0 ? msg : '启用失败';
-    }
-    this.l2Busy = false;
-  }
-
-  private async unlockL2(): Promise<void> {
-    if (this.l2 === null) return;
-    this.l2Busy = true;
-    this.l2Error = '';
-    const wait = await this.l2.getBackoffRemaining();
-    if (wait > 0) {
-      this.l2Error = '多次错误，请稍后再试（' + Math.ceil(wait / 1000).toString() + ' 秒）';
-      this.l2Busy = false;
-      return;
-    }
-    const ok = await this.l2.unlock(this.l2Pass);
-    if (!ok) {
-      const left = await this.l2.getBackoffRemaining();
-      this.l2Error = left > 0 ? '多次错误，请稍后再试（' + Math.ceil(left / 1000).toString() + ' 秒）' : '口令错误';
-    }
-    this.l2Unlocked = ok;
-    this.l2Pass = '';
-    this.l2Busy = false;
-  }
-
-  private buildTransfer(): void {
-    this.authThen([userAuth.UserAuthType.PIN], () => { this.buildTransferNow(); });
-  }
-
-  private showSingleQr(): void {
-    const it = this.selectedItem();
-    if (it === null) return;
-    const p: OtpAuthParam = {
-      issuer: it.issuer, account: it.account, secret: it.secret,
-      algorithm: it.algorithm, digits: it.digits, period: it.period,
-    };
-    try {
-      this.singleUri = formatOtpAuthUri(p, decodeBase32(it.secret));
-      this.page = 'otpQr';
-    } catch (e) {
-      promptAction.showToast({ message: '无法生成单条二维码' });
-    }
-  }
-
-  private async changeL2Pass(): Promise<void> {
-    if (this.l2 === null) return;
-    this.l2Error = '';
-    try {
-      const code = await this.l2.changePassphrase(this.l2NewPass);
-      await SystemSecurity.setPrivacyMode(getContext(this) as common.UIAbilityContext, false);
-      let grouped = '';
-      for (let i = 0; i < code.length; i += 4) {
-        if (i > 0) grouped += ' ';
-        grouped += code.substring(i, i + 4);
-      }
-      this.l2Recovery = grouped;
-      this.l2NewPass = '';
-      promptAction.showToast({ message: '口令已修改；云端旧备份仍由旧口令保护，请手动上传覆盖' });
-    } catch (e) {
-      const m = (e as Error).message;
-      this.l2Error = m === 'L2_LOCKED' ? '请先解锁当前口令' : m;
-    }
-  }
-
-  private async disableL2(): Promise<void> {
-    if (this.l2 === null) return;
-    if (this.l2Pass.length === 0) {
-      this.l2Error = '请输入当前口令后再关闭 L2';
-      promptAction.showToast({ message: '请输入当前口令后再关闭 L2' });
-      return;
-    }
-    const okNow = await this.l2.unlock(this.l2Pass);
-    if (!okNow) {
-      this.l2Error = '口令错误';
-      return;
-    }
-    await this.l2.disable();
-    this.l2Enabled = false;
-    this.l2Unlocked = false;
-    this.l2Pass = '';
-    this.l2Pass2 = '';
-    this.l2NewPass = '';
-    this.l2Recovery = '';
-    this.l2CloseAsk = false;
-    this.settings.l2Enabled = false;
-    if (this.store !== null) await this.store.saveSettings(this.settings);
-    promptAction.showToast({ message: '已关闭 L2（之后上传为 L1）' });
-  }
-
-  private async unlockL2ByRecovery(): Promise<void> {
-    if (this.l2 === null) return;
-    this.l2Error = '';
-    const ok = await this.l2.unlockWithRecovery(this.l2RecoveryInput);
-    if (!ok) this.l2Error = '恢复码错误';
-    this.l2Unlocked = ok;
-    this.l2RecoveryInput = '';
-  }
-
-  private async ackRecoveryAndUpload(): Promise<void> {
-    const ok = await SystemSecurity.setPrivacyMode(getContext(this) as common.UIAbilityContext, true);
-    if (!ok) {
-      promptAction.showToast({ message: '隐私保护模式未能恢复，已锁定' });
-      this.lockNow();
-      return;
-    }
-    this.l2Recovery = '';
-    this.page = 'backup';
-    await this.refreshBackupMeta();
-    this.authThen(this.cloudAuthTypes(), () => { this.doUpload(true); });
-  }
-
-  private async ackRecovery(goSettings: boolean): Promise<void> {
-    this.l2Recovery = '';
-    const ok = await SystemSecurity.setPrivacyMode(getContext(this) as common.UIAbilityContext, true);
-    if (!ok) {
-      promptAction.showToast({ message: '隐私保护模式未能恢复，已锁定' });
-      this.lockNow();
-      return;
-    }
-    if (goSettings) this.page = 'settings';
-  }
-
-  private async unlockCloudL2ByRecovery(): Promise<void> {
-    if (this.backup === null) return;
-    this.l2Busy = true;
-    this.l2Error = '';
-    try {
-      const ok = await this.backup.unlockL2FromCloudWithRecovery(this.devOpenid(), this.l2RecoveryInput);
-      if (!ok) {
-        this.l2Error = '恢复码错误';
-      } else {
-        this.l2Enabled = true;
-        this.l2Unlocked = true;
-        this.cloudL2Pending = false;
-        this.settings.l2Enabled = true;
-        if (this.store !== null) await this.store.saveSettings(this.settings);
-        this.l2RecoveryInput = '';
-        await this.doRestore();
-        this.page = 'vault';
-      }
-    } catch (e) {
-      this.l2Error = (e as Error).message === 'NO_L2_BACKUP' ? '云端没有 L2 备份' : '解锁失败';
-    }
-    this.l2Busy = false;
-  }
-
-  private async unlockCloudL2(): Promise<void> {
-    if (this.backup === null) return;
-    this.l2Busy = true;
-    this.l2Error = '';
-    try {
-      const ok = await this.backup.unlockL2FromCloud(this.devOpenid(), this.l2Pass);
-      if (!ok) {
-        this.l2Error = '口令错误';
-      } else {
-        this.l2Enabled = true;
-        this.l2Unlocked = true;
-        this.cloudL2Pending = false;
-        this.settings.l2Enabled = true;
-        if (this.store !== null) await this.store.saveSettings(this.settings);
-        this.l2Pass = '';
-        await this.doRestore();
-        this.page = 'vault';
-      }
-    } catch (e) {
-      this.l2Error = (e as Error).message === 'NO_L2_BACKUP' ? '云端没有 L2 备份' : '解锁失败';
-    }
-    this.l2Busy = false;
   }
 
   @Builder
@@ -1762,8 +1549,8 @@ struct Index {
           Text('版本 1.0.0').fontSize(12).fontColor('#8A9099').margin({ top: 4, bottom: 16 })
           Text('本机数据').fontSize(14).fontWeight(FontWeight.Medium).fontColor('#182431')
           Text('验证码密钥加密保存在本机；不收集使用行为分析，不做广告追踪。').fontSize(12).fontColor('#5E6670').margin({ bottom: 12 })
-          Text('华为账号云备份').fontSize(14).fontWeight(FontWeight.Medium).fontColor('#182431')
-          Text('只在你手动点击「上传备份」时写入你的华为账号云空间。L1：密钥由服务端托管（服务端原则上可解密）；L2：整份云端备份用隐私口令再加密，服务端无法解密。').fontSize(12).fontColor('#5E6670').margin({ bottom: 12 })
+          Text('系统云备份（华为云空间）').fontSize(14).fontWeight(FontWeight.Medium).fontColor('#182431')
+          Text('只在你点击「写入系统云备份」后把 L2 加密的容器写入应用云备份目录，由系统云备份随设备数据上传到你的华为账号云空间；容器用隐私口令加密，服务端无法解密。').fontSize(12).fontColor('#5E6670').margin({ bottom: 12 })
           Text('系统云备份').fontSize(14).fontWeight(FontWeight.Medium).fontColor('#182431')
           Text('只同步导出留痕，不含验证码与密钥。').fontSize(12).fontColor('#5E6670').margin({ bottom: 12 })
           Text('权限').fontSize(14).fontWeight(FontWeight.Medium).fontColor('#182431')
@@ -1799,29 +1586,23 @@ struct Index {
           Text(this.l2Recovery).fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431')
             .margin({ top: 24, bottom: 24 })
           Button('我已抄写并妥善保存').onClick(() => { this.ackRecovery(true); })
-          Button('抄写后立即上传覆盖云端').backgroundColor('#E7F0FF').fontColor('#0A59F7').margin({ top: 10 })
-            .onClick(() => { this.ackRecoveryAndUpload(); })
         }.width('100%').padding(24).alignItems(HorizontalAlign.Start)
-      } else if (!this.l2Enabled && this.cloudL2Pending) {
+      } else if (!this.l2Enabled && this.cloudSpacePending) {
         Column() {
-          Text('云端存在 L2 加密备份。请输入当时的隐私口令解锁并恢复；成功后本机也将启用 L2。')
+          Text('系统云备份里有一个 L2 加密的备份。请输入当时的隐私口令解锁并恢复；成功后本机也将启用隐私口令（L2）。')
             .fontSize(13).fontColor('#5E6670')
           TextInput({ placeholder: '隐私口令', text: $$this.l2Pass })
             .type(InputType.Password).onChange((v: string) => { this.l2Pass = v; }).margin({ top: 16 })
           if (this.l2Error.length > 0) {
             Text(this.l2Error).fontSize(12).fontColor('#E84026').margin({ top: 8 })
           }
-          Button(this.l2Busy ? '处理中…' : '解锁云端 L2 备份').width('100%').height(44).margin({ top: 16 })
-            .enabled(!this.l2Busy).onClick(() => { this.unlockCloudL2(); })
-          TextInput({ placeholder: '或输入 32 位恢复码', text: $$this.l2RecoveryInput })
-            .onChange((v: string) => { this.l2RecoveryInput = v; }).width('100%').height(44).margin({ top: 10 }).backgroundColor('#FFFFFF').borderRadius(12)
-          Button('用恢复码解锁云端备份').width('100%').height(44).margin({ top: 8 })
-            .onClick(() => { this.unlockCloudL2ByRecovery(); })
+          Button(this.l2Busy ? '处理中…' : '解锁并恢复').width('100%').height(44).margin({ top: 16 })
+            .enabled(!this.l2Busy).onClick(() => { this.unlockCloudSpace(); })
         }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
       } else if (!this.l2Enabled) {
         Scroll() {
           Column() {
-            Text('启用后，云端备份会用你设置的口令再加密一层；服务端无法解密。')
+            Text('启用后，写入系统云备份的验证码备份会用你设置的口令再加密一层。')
               .fontSize(14).fontColor('#5E6670').width('100%')
             Text('口令').fontSize(13).fontColor('#5E6670').width('100%').margin({ top: 20 })
             TextInput({ placeholder: '至少 10 位', text: $$this.l2Pass })
@@ -1842,8 +1623,6 @@ struct Index {
             if (this.l2Error.length > 0) {
               Text(this.l2Error).fontSize(12).fontColor('#E84026').width('100%').margin({ top: 8 })
             }
-            Text('云端已有 L2 备份？输入口令解锁恢复').fontSize(13).fontColor('#0A59F7').width('100%').margin({ top: 16 })
-              .onClick(() => { this.cloudL2Pending = true; this.l2Error = ''; this.l2Pass = ''; this.l2Pass2 = ''; })
           }.width('100%').padding({ left: 16, right: 16 })
         }.layoutWeight(1)
 
@@ -1857,7 +1636,7 @@ struct Index {
           })
       } else if (!this.l2Unlocked) {
         Column() {
-          Text('云端备份使用隐私口令再加密一层；服务端无法解密。').fontSize(14).fontColor('#5E6670').width('100%')
+          Text('系统云备份里的验证码备份使用隐私口令再加密一层；华为云空间侧无法解密。').fontSize(14).fontColor('#5E6670').width('100%')
           TextInput({ placeholder: '输入隐私口令', text: $$this.l2Pass })
             .type(InputType.Password).onChange((v: string) => { this.l2Pass = v; })
             .width('100%').height(44).margin({ top: 16 }).backgroundColor('#FFFFFF').borderRadius(12)
@@ -1871,15 +1650,15 @@ struct Index {
           Button('使用恢复码解锁').width('100%').height(44).margin({ top: 8 }).onClick(() => { this.unlockL2ByRecovery(); })
         }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
 
-        Text('修改口令后，旧恢复码作废。关闭 L2 前需要输入当前口令；关闭后下一次上传将用 L1。')
+        Text('修改口令后，旧恢复码作废。关闭 L2 前需要输入当前口令；关闭后请重新写入系统云备份（无口令不会生成新的加密备份容器）。')
           .fontSize(12).fontColor('#8A9099').width('100%').padding({ left: 16, right: 16, top: 8 })
         Text('关闭 L2').fontSize(15).fontColor('#E84026').width('100%').textAlign(TextAlign.Center).margin({ top: 16 })
           .onClick(() => {
-            this.openDialog('关闭隐私口令（L2）？', '关闭前需要输入当前口令。关闭后下一次上传将用 L1。', '继续', 'l2_disable', true);
+            this.openDialog('关闭隐私口令（L2）？', '关闭前需要输入当前口令。关闭后请重新写入系统云备份（无口令不会生成新的加密备份容器）。', '继续', 'l2_disable', true);
           })
       } else {
         Column() {
-          Text('云端备份使用隐私口令再加密一层；服务端无法解密。').fontSize(14).fontColor('#5E6670').width('100%')
+          Text('系统云备份里的验证码备份使用隐私口令再加密一层；华为云空间侧无法解密。').fontSize(14).fontColor('#5E6670').width('100%')
           Column() {
             Row() {
               Text('状态').fontSize(15).fontColor('#5E6670')
@@ -1891,12 +1670,6 @@ struct Index {
               Text('云端备份').fontSize(15).fontColor('#5E6670')
               Blank()
               Text('L2（需口令）').fontSize(15).fontColor('#182431')
-            }.width('100%').height(48).alignItems(VerticalAlign.Center)
-            Divider().color('#E5E7EA')
-            Row() {
-              Text('上次修改').fontSize(15).fontColor('#5E6670')
-              Blank()
-              Text(this.backupTimeLabel().replace('上次成功 ', '')).fontSize(15).fontColor('#182431')
             }.width('100%').height(48).alignItems(VerticalAlign.Center)
           }.width('100%').backgroundColor('#FFFFFF').borderRadius(18).padding({ left: 16, right: 16 }).margin({ top: 16 })
 
@@ -1914,7 +1687,7 @@ struct Index {
           }
           Text('关闭 L2').fontSize(15).fontColor('#E84026').width('100%').textAlign(TextAlign.Center).margin({ top: 16 })
             .onClick(() => {
-              this.openDialog('关闭隐私口令（L2）？', '关闭前需要输入当前口令。关闭后下一次上传将用 L1。', '继续', 'l2_disable', true);
+              this.openDialog('关闭隐私口令（L2）？', '关闭前需要输入当前口令。关闭后请重新写入系统云备份（无口令不会生成新的加密备份容器）。', '继续', 'l2_disable', true);
             })
           if (this.l2CloseAsk) {
             TextInput({ placeholder: '当前口令', text: $$this.l2Pass })
@@ -1923,7 +1696,7 @@ struct Index {
             Button('确认关闭').width('100%').height(44).margin({ top: 8 })
               .onClick(() => { this.disableL2(); })
           }
-          Text('修改口令后，旧恢复码作废。关闭 L2 前需要输入当前口令；关闭后下一次上传将用 L1。')
+          Text('修改口令后，旧恢复码作废。关闭 L2 前需要输入当前口令；关闭后请重新写入系统云备份（无口令不会生成新的加密备份容器）。')
             .fontSize(12).fontColor('#8A9099').width('100%').margin({ top: 16 })
         }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
       }
