@@ -188,3 +188,9 @@ entries:
     status: draft
     target_module: unassigned
     note: '迁移二维码格式规范（草案）：Google migration 编解码、单条 otpauth://、真机验证清单'
+  - id: 'design:system-design-v0.2'
+    path: '../../harmony-2fa-authenticator-design-v0.2.md'
+    kind: spec
+    status: draft
+    target_module: unassigned
+    note: '系统设计文档 v0.2（同步 D1–D45 决策，取代 v0.1）'

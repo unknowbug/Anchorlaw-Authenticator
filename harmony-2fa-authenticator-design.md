@@ -1,5 +1,7 @@
 # 鸿蒙 2FA 验证器（TOTP）设计文档
 
+> ⚠️ 本文件为设计输入 v0.1，**已被 v0.2 取代**：`harmony-2fa-authenticator-design-v0.2.md`（含 D1–D45 决策）。
+
 > 版本 v0.1 · 草案 · 2026-12-19
 > 目标平台：HarmonyOS 6.0.0 (API 20) 及以上，ArkTS / ArkUI（Stage 模型）
 > 范围：TOTP 验证器 + 系统认证门控 + 分级备份（华为账号/后端 / 可选口令层）
