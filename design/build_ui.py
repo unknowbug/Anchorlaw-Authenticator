@@ -950,6 +950,63 @@ def screen_item_more(p):
     return ch
 
 
+def screen_upload_failed(p):
+    ch = screen_backup_logged_in(p, has_backup=False, local_count=3)
+    ch.append(R(16, 548, W - 32, 72, p["surface"], r=14))
+    ch.append(T(32, 562, "上传失败", 14, p["danger"], weight=FONT_SEMI))
+    ch.append(T(32, 586, "请检查网络后重试", 12, p["t2"]))
+    ch.append(T(268, 564, "重试", 13, p["brand"], weight=FONT_SEMI, w=68, align="right"))
+    return ch
+
+
+def screen_restore_failed(p):
+    ch = screen_backup_logged_in(p, has_backup=True, local_count=3)
+    ch.append(R(0, 0, W, H, "#0000008C"))
+    dx, dy, dw, dh = 28, 226, 304, 300
+    ch.append(R(dx, dy, dw, dh, p["surface"], r=20))
+    ch.append(T(dx + 24, dy + 24, "恢复失败", 17, p["t1"], weight=FONT_SEMI))
+    ch.append(T(dx + 24, dy + 62,
+                "云端备份无法解密或已损坏。\n请确认隐私口令正确后重试。\n本机数据未被修改。",
+                13, p["t2"], w=dw - 48, lh=21))
+    ch.append(R(dx + 24, dy + 190, dw - 48, 0.5, p["divider"]))
+    ch.append(R(dx + dw / 2, dy + 204, 0.5, 42, p["divider"]))
+    ch.append(T(dx, dy + 216, "取消", 16, p["t2"], w=dw / 2, align="center"))
+    ch.append(T(dx + dw / 2, dy + 216, "重试", 16, p["brand"], weight=FONT_SEMI, w=dw / 2, align="center"))
+    return ch
+
+
+def screen_passphrase_backoff(p):
+    ch = screen_detail(p)
+    ch.append(R(0, 0, W, H, "#00000059"))
+    sy = 430
+    ch.append(R(0, sy, W, H - sy, p["surface"], r=28))
+    ch.append(R(W / 2 - 20, sy + 10, 40, 4, p["divider"], r=2))
+    ch.append(T(20, sy + 36, "输入隐私口令", 18, p["t1"], weight=FONT_SEMI))
+    ch.append(R(16, sy + 82, W - 32, 48, p["surface2"], r=12))
+    ch.append(T(28, sy + 95, "••••••••••", 15, p["t1"], fam=MONO))
+    ch.append(T(0, sy + 146, "多次错误，请稍后再试", 12, p["danger"], w=W - 16, align="right"))
+    ch.append(R(16, sy + 186, W - 32, 48, p["surface2"], r=24))
+    ch.append(T(16, sy + 199, "解锁", 16, p["t3"], weight=FONT_SEMI, w=W - 32, align="center"))
+    ch.append(T(0, sy + 254, "使用恢复码解锁", 14, p["brand"], w=W, align="center"))
+    return ch
+
+
+def screen_import_failed(p):
+    ch = screen_transfer_import(p)
+    ch.append(R(0, 0, W, H, "#0000008C"))
+    dx, dy, dw, dh = 28, 226, 304, 300
+    ch.append(R(dx, dy, dw, dh, p["surface"], r=20))
+    ch.append(T(dx + 24, dy + 24, "无法导入", 17, p["t1"], weight=FONT_SEMI))
+    ch.append(T(dx + 24, dy + 62,
+                "不是有效的转移二维码，或内容已损坏。\n请确认扫描的是旧设备「转移账户」里的二维码。",
+                13, p["t2"], w=dw - 48, lh=21))
+    ch.append(R(dx + 24, dy + 190, dw - 48, 0.5, p["divider"]))
+    ch.append(R(dx + dw / 2, dy + 204, 0.5, 42, p["divider"]))
+    ch.append(T(dx, dy + 216, "关闭", 16, p["t2"], w=dw / 2, align="center"))
+    ch.append(T(dx + dw / 2, dy + 216, "重新扫描", 16, p["brand"], weight=FONT_SEMI, w=dw / 2, align="center"))
+    return ch
+
+
 def screen_delete_item_confirm(p):
     """删除条目确认（仅二次提醒；不做 PIN/生物验证）。"""
     ch = screen_item_more(p)
@@ -1106,6 +1163,10 @@ SCREENS = [
     ("42_ClearLocalConfirm", lambda p: screen_clear_local_confirm(p), LIGHT),
     ("43_DeleteCloudConfirm", lambda p: screen_delete_cloud_confirm(p), LIGHT),
     ("44_ItemMore", lambda p: screen_item_more(p), LIGHT),
+    ("45_UploadFailed", lambda p: screen_upload_failed(p), LIGHT),
+    ("46_RestoreFailed", lambda p: screen_restore_failed(p), LIGHT),
+    ("47_PassphraseBackoff", lambda p: screen_passphrase_backoff(p), LIGHT),
+    ("48_ImportFailed", lambda p: screen_import_failed(p), LIGHT),
 ]
 
 

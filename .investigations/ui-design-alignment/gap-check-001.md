@@ -142,3 +142,12 @@
 - 退出登录确认
 - 深色全页面、无障碍/大字号
 - 开源许可页
+
+## K. 2026-12-19 最新决定与方案
+
+- 条目不可编辑，只能删除（D43）。
+- 不检测重复 / 不做重复确认 / 扫码结果不单独确认（D44）：允许重复，用户自行删除。
+- 错误态已补画板：45_UploadFailed、46_RestoreFailed、47_PassphraseBackoff、48_ImportFailed。
+- 方案起草：
+  - `.artifacts/impl-spec/backup-protocol-v0.1.md`（备份协议与后端接口草案）
+  - `.artifacts/impl-spec/migration-format-v0.1.md`（迁移二维码格式与真机验证方案）

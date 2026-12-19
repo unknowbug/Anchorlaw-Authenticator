@@ -170,3 +170,21 @@ entries:
     status: draft
     target_module: unassigned
     note: 'UI 稿 v0.22：清空本机数据改为仅二次确认（无系统认证）；系统认证只保留给云端操作'
+  - id: 'ui-design:mockups-v0.23'
+    path: '../../design/README.md'
+    kind: mockup
+    status: draft
+    target_module: unassigned
+    note: 'UI 稿 v0.23：错误态四画板（上传失败/恢复失败/口令退避/导入失败）；记录 D43-D45；42 画板'
+  - id: 'impl-spec:backup-protocol-v0.1'
+    path: 'impl-spec/backup-protocol-v0.1.md'
+    kind: spec
+    status: draft
+    target_module: unassigned
+    note: '云备份协议 + 后端接口方案（草案）：密钥层级、容器格式、API、密钥证明、验收用例'
+  - id: 'impl-spec:migration-format-v0.1'
+    path: 'impl-spec/migration-format-v0.1.md'
+    kind: spec
+    status: draft
+    target_module: unassigned
+    note: '迁移二维码格式规范（草案）：Google migration 编解码、单条 otpauth://、真机验证清单'
