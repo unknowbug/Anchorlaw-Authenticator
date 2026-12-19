@@ -1015,48 +1015,222 @@ struct Index {
   }
 
   @Builder
+  settingsRow(label: string, value: string, action: () => void) {
+    Row() {
+      Text(label).fontSize(16).fontColor('#182431')
+      Blank()
+      if (value.length > 0) {
+        Text(value).fontSize(13).fontColor('#8A9099').margin({ right: 6 })
+      }
+      Image($r('app.media.ic_chevron')).width(16).height(16)
+    }.width('100%').height(56).padding({ left: 16, right: 16 }).alignItems(VerticalAlign.Center)
+    .onClick(action)
+  }
+
+  private backupTimeLabel(): string {
+    if (this.settings.lastBackupAt <= 0) return '未备份';
+    const d = new Date(this.settings.lastBackupAt);
+    const pad = (n: number): string => n < 10 ? '0' + n.toString() : n.toString();
+    return '上次成功 ' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  @Builder
   settingsView() {
     Column() {
       Row() {
         Text('设置').fontSize(28).fontWeight(FontWeight.Bold).fontColor('#182431')
-      }.width('100%').padding({ left: 20, top: 16, bottom: 16 })
+      }.width('100%').padding({ left: 20, top: 16, bottom: 10 })
 
-      Column() {
-        Row() {
-          Text('免重复认证').fontSize(15).fontColor('#182431')
-          Blank()
-          Text(this.settings.graceSeconds === 0 ? '关闭' : this.settings.graceSeconds.toString() + ' 秒').fontSize(13).fontColor('#5E6670')
-        }.width('100%').height(56).padding({ left: 16, right: 16 }).backgroundColor('#FFFFFF')
-        .onClick(() => { this.cycleGrace(); })
-        Divider()
-        Row() {
-          Text('L2 备份加密').fontSize(15).fontColor('#182431')
-          Blank()
-          Text(this.settings.l2Enabled ? '已开启' : '未设置').fontSize(13).fontColor('#5E6670')
-        }.width('100%').height(56).padding({ left: 16, right: 16 }).backgroundColor('#FFFFFF')
-      }.borderRadius(18).margin({ left: 16, right: 16 })
+      Scroll() {
+        Column() {
+          Column() {
+            this.settingsRow('华为账号', '未绑定', () => { this.page = 'backup'; this.refreshBackupMeta(); })
+            Divider().color('#E5E7EA').margin({ left: 16, right: 16 })
+            this.settingsRow('备份与恢复', this.backupTimeLabel(), () => { this.page = 'backup'; this.refreshBackupMeta(); })
+            Divider().color('#E5E7EA').margin({ left: 16, right: 16 })
+            this.settingsRow('转移账户', '', () => { this.buildTransfer(); })
+          }.backgroundColor('#FFFFFF').borderRadius(18).margin({ left: 16, right: 16 })
 
-      Column() {
-        Button('L2 备份加密设置').width('100%').height(48).margin({ top: 16 })
-          .onClick(() => { this.l2Error = ''; this.l2Recovery = ''; this.page = 'l2'; })
-        Button('转移账户（二维码）').width('100%').height(48).margin({ top: 4 })
-          .onClick(() => { this.buildTransfer(); })
-        Button('云备份（开发模拟）').width('100%').height(48).margin({ top: 4 })
-          .onClick(() => { this.page = 'backup'; this.refreshBackupMeta(); })
-        Button('关于与隐私政策').width('100%').height(48).margin({ top: 4 })
-          .onClick(() => { this.page = 'about'; })
-        Button('清空本机数据').width('100%').height(48).margin({ top: 4 }).backgroundColor('#FFFFFF').fontColor('#E84026')
-          .onClick(() => {
-            this.openDialog('清空本机数据？', '将删除本机全部验证码条目与本地密钥。云端备份不受影响。此操作无法撤销。', '清空', 'clear_local', true);
-          })
-      }.padding({ left: 16, right: 16 })
+          Text('安全').fontSize(13).fontColor('#8A9099').width('100%').padding({ left: 20, top: 18, bottom: 6 })
+          Column() {
+            this.settingsRow('隐私口令（L2）', this.l2Enabled ? '已开启' : '未设置', () => { this.l2Error = ''; this.l2Recovery = ''; this.page = 'l2'; })
+            Divider().color('#E5E7EA').margin({ left: 16, right: 16 })
+            this.settingsRow('免重复认证', this.settings.graceSeconds === 0 ? '关闭' : this.settings.graceSeconds.toString() + ' 秒', () => { this.cycleGrace(); })
+          }.backgroundColor('#FFFFFF').borderRadius(18).margin({ left: 16, right: 16 })
 
-      Blank()
+          Text('其他').fontSize(13).fontColor('#8A9099').width('100%').padding({ left: 20, top: 18, bottom: 6 })
+          Column() {
+            this.settingsRow('关于验证器', '1.0.0 (1)', () => { this.page = 'about'; })
+            Divider().color('#E5E7EA').margin({ left: 16, right: 16 })
+            this.settingsRow('隐私政策', '', () => { this.page = 'about'; })
+          }.backgroundColor('#FFFFFF').borderRadius(18).margin({ left: 16, right: 16 })
+
+          Text('建议在系统设置中开启防窥保护（设置 > 隐私和安全 > 防窥保护）。开启超级隐私模式后，相机不可用，无法扫描二维码添加 2FA 条目；可改用手动输入或从相册选择。')
+            .fontSize(12).fontColor('#8A9099').lineHeight(18).width('100%').padding({ left: 20, right: 20, top: 20 })
+          Text('清空本机数据').fontSize(15).fontColor('#E84026').width('100%').textAlign(TextAlign.Center)
+            .padding({ top: 14, bottom: 14 })
+            .onClick(() => {
+              this.openDialog('清空本机数据？', '将删除本机全部验证码条目与本地密钥。云端备份不受影响。此操作无法撤销。', '清空', 'clear_local', true);
+            })
+        }.width('100%')
+      }.layoutWeight(1)
+
       this.tabBar(1)
     }
     .width('100%').height('100%').backgroundColor('#F1F3F5')
   }
 
+  @Builder
+  otpQrView() {
+    Column() {
+      Row() {
+        Button('‹ 返回').backgroundColor(Color.Transparent).fontColor('#182431')
+          .onClick(() => { this.singleUri = ''; this.page = 'detail'; })
+        Text('单条二维码').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 })
+      }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
+      Column() {
+        Text('用其他验证器（如 Microsoft Authenticator）扫描添加这一条').fontSize(13).fontColor('#5E6670')
+        QRCode(this.singleUri).width(220).height(220).margin({ top: 16 })
+        Text('二维码包含明文密钥；离开本页立即失效。').fontSize(12).fontColor('#8A9099').margin({ top: 16 })
+      }.layoutWeight(1).justifyContent(FlexAlign.Center)
+    }.width('100%').height('100%').backgroundColor('#F1F3F5')
+  }
+
+  private async buildTransferNow(): Promise<void> {
+    const arr: MigrationItem[] = [];
+    for (const it of this.items) {
+      arr.push({
+        issuer: it.issuer, account: it.account, secret: decodeBase32(it.secret),
+        algorithm: it.algorithm, digits: it.digits,
+      });
+    }
+    const bid = Math.floor(Math.random() * 0xffffffff) >>> 0;
+    this.transferUris = buildMigrationUris(arr, bid);
+    this.transferIdx = 0;
+    this.page = 'transfer';
+    if (this.store !== null) {
+      await this.store.appendAudit(JSON.stringify({
+        t: Date.now(), op: 'transfer_qr', items: this.items.length, batches: this.transferUris.length,
+      }));
+    }
+  }
+
+  private async clearLocal(): Promise<void> {
+    if (this.l2 !== null) { try { await this.l2.disable(); } catch (e) { /* ignore */ } }
+    if (this.store !== null) await this.store.clearLocal();
+    this.items = [];
+    this.codes = [];
+    this.settings = defaultSettings();
+    this.l2Enabled = false;
+    this.l2Unlocked = false;
+    this.l2Recovery = '';
+    this.vaultId = '';
+    await this.loadVaultData();
+    this.settings.cloudCheckDone = true;
+    if (this.store !== null) await this.store.saveSettings(this.settings);
+    this.page = 'vault';
+    promptAction.showToast({ message: '已清空本机数据' });
+  }
+
+  private devOpenid(): string {
+    return 'dev-' + this.vaultId;
+  }
+
+  private async refreshBackupMeta(): Promise<void> {
+    if (this.backup === null) return;
+    const m = await this.backup.getMeta(this.devOpenid());
+    if (m === null) {
+      this.cloudMeta = '云端无备份';
+    } else {
+      this.cloudMeta = '云端备份：' + m.tier + ' · ' + m.itemCount.toString() + ' 个条目 · v' + m.version.toString();
+    }
+  }
+
+  private async doUpload(overwrite: boolean): Promise<void> {
+    if (this.backup === null || this.cloudBusy) return;
+    this.cloudBusy = true;
+    try {
+      const tier = await this.backup.upload(this.devOpenid(), overwrite);
+      this.settings.lastBackupAt = Date.now();
+      if (this.store !== null) await this.store.saveSettings(this.settings);
+      promptAction.showToast({ message: '已上传备份（' + tier + '）' });
+    } catch (e) {
+      const m = (e as Error).message;
+      promptAction.showToast({ message: m === 'L2_LOCKED' ? '请先在 L2 页面输入口令解锁' : ('上传失败：' + m) });
+    }
+    this.cloudBusy = false;
+    await this.refreshBackupMeta();
+  }
+
+  private async doRestore(): Promise<void> {
+    if (this.backup === null || this.cloudBusy) return;
+    this.cloudBusy = true;
+    try {
+      const n = await this.backup.restore(this.devOpenid());
+      this.items = await this.store!.loadItems();
+      await this.refreshCodes();
+      promptAction.showToast({ message: '已恢复 ' + n.toString() + ' 个条目' });
+    } catch (e) {
+      const m = (e as Error).message;
+      promptAction.showToast({ message: m === 'L2_LOCKED' ? '请先在 L2 页面输入口令解锁' : ('恢复失败：' + m) });
+    }
+    this.cloudBusy = false;
+  }
+
+  private async doDeleteCloud(): Promise<void> {
+    if (this.backup === null) return;
+    try {
+      await this.backup.deleteCloud(this.devOpenid());
+      promptAction.showToast({ message: '已删除云端备份' });
+    } catch (e) {
+      promptAction.showToast({ message: '删除失败' });
+    }
+    await this.refreshBackupMeta();
+  }
+
+  @Builder
+  backupView() {
+    Column() {
+      Row() {
+        Button('‹ 返回').backgroundColor(Color.Transparent).fontColor('#182431')
+          .onClick(() => { this.page = 'settings'; })
+        Text('备份与恢复').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 })
+      }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
+
+      Column() {
+        Text('本机条目：' + this.items.length.toString() + ' 个').fontSize(14).fontColor('#182431')
+        Text(this.cloudMeta).fontSize(14).fontColor('#182431').margin({ top: 8 })
+        Text('加密：' + (this.l2Enabled ? 'L2（需口令）' : 'L1（无需口令）')).fontSize(14).fontColor('#182431').margin({ top: 8 })
+        Text('开发模拟云：使用本地存储模拟后端；生产替换为华为账号云端备份。').fontSize(12).fontColor('#8A9099').margin({ top: 12 })
+
+        Button(this.cloudBusy ? '处理中…' : '上传备份').width('100%').height(44).margin({ top: 20 })
+          .enabled(!this.cloudBusy)
+          .onClick(() => {
+            if (this.cloudMeta === '云端无备份') {
+              this.doUpload(false);
+            } else {
+              this.openDialog('服务器上已存在备份', '覆盖后旧备份将被替换，且无法找回。是否覆盖？', '覆盖上传', 'upload_overwrite', true);
+            }
+          })
+        Button('从云端恢复（覆盖本机）').width('100%').height(44).margin({ top: 10 })
+          .onClick(() => {
+            this.openDialog('用云端备份覆盖本机？', '本机现有条目将被删除并替换为云端的条目。此操作无法撤销。', '覆盖本机', 'restore_overwrite', true);
+          })
+        Button('删除云端备份').width('100%').height(44).margin({ top: 10 }).backgroundColor('#FFFFFF').fontColor('#E84026')
+          .onClick(() => {
+            this.openDialog('删除云端备份？', '将删除华为账号云端的备份。本机条目不受影响。删除后云端备份无法恢复。', '删除', 'delete_cloud', true);
+          })
+      }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
+    }.width('100%').height('100%').backgroundColor('#F1F3F5')
+  }
+
+  private async cycleGrace(): Promise<void> {
+    const seq = [0, 15, 30, 60];
+    const idx = seq.indexOf(this.settings.graceSeconds);
+    const next = seq[(idx + 1) % seq.length];
+    this.settings.graceSeconds = next;
+    if (this.store !== null) await this.store.saveSettings(this.settings);
+  }
 
   private openDialog(title: string, message: string, confirmText: string, action: string, danger: boolean): void {
     this.dlgTitle = title;
@@ -1164,156 +1338,6 @@ struct Index {
     } catch (e) {
       promptAction.showToast({ message: '无法生成单条二维码' });
     }
-  }
-
-  @Builder
-  otpQrView() {
-    Column() {
-      Row() {
-        Button('‹ 返回').backgroundColor(Color.Transparent).fontColor('#182431')
-          .onClick(() => { this.singleUri = ''; this.page = 'detail'; })
-        Text('单条二维码').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 })
-      }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
-      Column() {
-        Text('用其他验证器（如 Microsoft Authenticator）扫描添加这一条').fontSize(13).fontColor('#5E6670')
-        QRCode(this.singleUri).width(220).height(220).margin({ top: 16 })
-        Text('二维码包含明文密钥；离开本页立即失效。').fontSize(12).fontColor('#8A9099').margin({ top: 16 })
-      }.layoutWeight(1).justifyContent(FlexAlign.Center)
-    }.width('100%').height('100%').backgroundColor('#F1F3F5')
-  }
-
-  private async buildTransferNow(): Promise<void> {
-    const arr: MigrationItem[] = [];
-    for (const it of this.items) {
-      arr.push({
-        issuer: it.issuer, account: it.account, secret: decodeBase32(it.secret),
-        algorithm: it.algorithm, digits: it.digits,
-      });
-    }
-    const bid = Math.floor(Math.random() * 0xffffffff) >>> 0;
-    this.transferUris = buildMigrationUris(arr, bid);
-    this.transferIdx = 0;
-    this.page = 'transfer';
-    if (this.store !== null) {
-      await this.store.appendAudit(JSON.stringify({
-        t: Date.now(), op: 'transfer_qr', items: this.items.length, batches: this.transferUris.length,
-      }));
-    }
-  }
-
-  private async clearLocal(): Promise<void> {
-    if (this.l2 !== null) { try { await this.l2.disable(); } catch (e) { /* ignore */ } }
-    if (this.store !== null) await this.store.clearLocal();
-    this.items = [];
-    this.codes = [];
-    this.settings = defaultSettings();
-    this.l2Enabled = false;
-    this.l2Unlocked = false;
-    this.l2Recovery = '';
-    this.vaultId = '';
-    await this.loadVaultData();
-    this.settings.cloudCheckDone = true;
-    if (this.store !== null) await this.store.saveSettings(this.settings);
-    this.page = 'vault';
-    promptAction.showToast({ message: '已清空本机数据' });
-  }
-
-  private devOpenid(): string {
-    return 'dev-' + this.vaultId;
-  }
-
-  private async refreshBackupMeta(): Promise<void> {
-    if (this.backup === null) return;
-    const m = await this.backup.getMeta(this.devOpenid());
-    if (m === null) {
-      this.cloudMeta = '云端无备份';
-    } else {
-      this.cloudMeta = '云端备份：' + m.tier + ' · ' + m.itemCount.toString() + ' 个条目 · v' + m.version.toString();
-    }
-  }
-
-  private async doUpload(overwrite: boolean): Promise<void> {
-    if (this.backup === null || this.cloudBusy) return;
-    this.cloudBusy = true;
-    try {
-      const tier = await this.backup.upload(this.devOpenid(), overwrite);
-      promptAction.showToast({ message: '已上传备份（' + tier + '）' });
-    } catch (e) {
-      const m = (e as Error).message;
-      promptAction.showToast({ message: m === 'L2_LOCKED' ? '请先在 L2 页面输入口令解锁' : ('上传失败：' + m) });
-    }
-    this.cloudBusy = false;
-    await this.refreshBackupMeta();
-  }
-
-  private async doRestore(): Promise<void> {
-    if (this.backup === null || this.cloudBusy) return;
-    this.cloudBusy = true;
-    try {
-      const n = await this.backup.restore(this.devOpenid());
-      this.items = await this.store!.loadItems();
-      await this.refreshCodes();
-      promptAction.showToast({ message: '已恢复 ' + n.toString() + ' 个条目' });
-    } catch (e) {
-      const m = (e as Error).message;
-      promptAction.showToast({ message: m === 'L2_LOCKED' ? '请先在 L2 页面输入口令解锁' : ('恢复失败：' + m) });
-    }
-    this.cloudBusy = false;
-  }
-
-  private async doDeleteCloud(): Promise<void> {
-    if (this.backup === null) return;
-    try {
-      await this.backup.deleteCloud(this.devOpenid());
-      promptAction.showToast({ message: '已删除云端备份' });
-    } catch (e) {
-      promptAction.showToast({ message: '删除失败' });
-    }
-    await this.refreshBackupMeta();
-  }
-
-  @Builder
-  backupView() {
-    Column() {
-      Row() {
-        Button('‹ 返回').backgroundColor(Color.Transparent).fontColor('#182431')
-          .onClick(() => { this.page = 'settings'; })
-        Text('备份与恢复').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 })
-      }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
-
-      Column() {
-        Text('本机条目：' + this.items.length.toString() + ' 个').fontSize(14).fontColor('#182431')
-        Text(this.cloudMeta).fontSize(14).fontColor('#182431').margin({ top: 8 })
-        Text('加密：' + (this.l2Enabled ? 'L2（需口令）' : 'L1（无需口令）')).fontSize(14).fontColor('#182431').margin({ top: 8 })
-        Text('开发模拟云：使用本地存储模拟后端；生产替换为华为账号云端备份。').fontSize(12).fontColor('#8A9099').margin({ top: 12 })
-
-        Button(this.cloudBusy ? '处理中…' : '上传备份').width('100%').height(44).margin({ top: 20 })
-          .enabled(!this.cloudBusy)
-          .onClick(() => {
-            if (this.cloudMeta === '云端无备份') {
-              this.doUpload(false);
-            } else {
-              this.openDialog('服务器上已存在备份', '覆盖后旧备份将被替换，且无法找回。是否覆盖？', '覆盖上传', 'upload_overwrite', true);
-            }
-          })
-        Button('从云端恢复（覆盖本机）').width('100%').height(44).margin({ top: 10 })
-          .onClick(() => {
-            this.openDialog('用云端备份覆盖本机？', '本机现有条目将被删除并替换为云端的条目。此操作无法撤销。', '覆盖本机', 'restore_overwrite', true);
-          })
-        Button('删除云端备份').width('100%').height(44).margin({ top: 10 }).backgroundColor('#FFFFFF').fontColor('#E84026')
-          .onClick(() => {
-            this.openDialog('删除云端备份？', '将删除华为账号云端的备份。本机条目不受影响。删除后云端备份无法恢复。', '删除', 'delete_cloud', true);
-          })
-      }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
-    }.width('100%').height('100%').backgroundColor('#F1F3F5')
-  }
-
-  private async cycleGrace(): Promise<void> {
-    const seq = [0, 15, 30, 60];
-    const idx = seq.indexOf(this.settings.graceSeconds);
-    const next = seq[(idx + 1) % seq.length];
-    this.settings.graceSeconds = next;
-    if (this.store !== null) await this.store.saveSettings(this.settings);
   }
 
   private async changeL2Pass(): Promise<void> {
