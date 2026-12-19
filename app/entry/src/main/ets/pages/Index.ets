@@ -53,6 +53,10 @@ struct Index {
   @State transferIdx: number = 0;
   @State antiPeepHidden: boolean = false;
   @State superPrivacyOn: boolean = false;
+  @State searchOpen: boolean = false;
+  @State query: string = '';
+  @State sortMode: boolean = false;
+  @State sortDraft: TotpItem[] = [];
   @StorageLink('aa.lockSignal') @Watch('onLockSignal') lockSignal: number = 0;
   private store: VaultStore | null = null;
   private keys: KeyManager | null = null;
@@ -128,6 +132,53 @@ struct Index {
       if (c.id === id) return c.remaining;
     }
     return 0;
+  }
+
+  private visibleItems(): TotpItem[] {
+    const arr = this.sortedItems();
+    const q = this.query.trim().toLowerCase();
+    if (q.length === 0) return arr;
+    const out: TotpItem[] = [];
+    for (const it of arr) {
+      if (it.issuer.toLowerCase().indexOf(q) >= 0 || it.account.toLowerCase().indexOf(q) >= 0) {
+        out.push(it);
+      }
+    }
+    return out;
+  }
+
+  private enterSort(): void {
+    this.sortDraft = this.sortedItems();
+    this.sortMode = true;
+  }
+
+  private moveSort(idx: number, delta: number): void {
+    const j = idx + delta;
+    if (idx < 0 || j < 0 || idx >= this.sortDraft.length || j >= this.sortDraft.length) return;
+    const arr = this.sortDraft.slice();
+    const tmp = arr[idx];
+    arr[idx] = arr[j];
+    arr[j] = tmp;
+    this.sortDraft = arr;
+  }
+
+  private async finishSort(): Promise<void> {
+    const order: string[] = [];
+    for (const it of this.sortDraft) order.push(it.id);
+    const next: TotpItem[] = [];
+    for (const it of this.items) {
+      const idx = order.indexOf(it.id);
+      const copy: TotpItem = {
+        id: it.id, issuer: it.issuer, account: it.account, secret: it.secret,
+        algorithm: it.algorithm, digits: it.digits, period: it.period,
+        sortOrder: idx >= 0 ? idx : it.sortOrder, createdAt: it.createdAt, updatedAt: it.updatedAt,
+      };
+      next.push(copy);
+    }
+    this.items = next;
+    if (this.store !== null) await this.store.saveItems(next);
+    this.sortMode = false;
+    this.sortDraft = [];
   }
 
   private sortedItems(): TotpItem[] {
@@ -477,22 +528,57 @@ struct Index {
       Row() {
         Text('验证码').fontSize(28).fontWeight(FontWeight.Bold).fontColor('#182431')
         Blank()
-        Button(this.showCodes ? '隐藏一次性密码' : '显示一次性密码')
-          .fontSize(12).height(32)
-          .onClick(() => { this.showCodes = !this.showCodes; })
-        Button('+').width(36).height(36).margin({ left: 8 })
+        Button('搜索').fontSize(12).height(32)
+          .onClick(() => { this.searchOpen = !this.searchOpen; if (!this.searchOpen) this.query = ''; })
+        Button('排序').fontSize(12).height(32).margin({ left: 4 })
+          .onClick(() => { this.enterSort(); })
+        Button('+').width(36).height(36).margin({ left: 4 })
           .onClick(() => { this.page = 'add'; this.formError = ''; })
       }.width('100%').padding({ left: 20, right: 16, top: 16, bottom: 8 }).alignItems(VerticalAlign.Center)
 
-      if (this.items.length === 0) {
+      if (this.searchOpen) {
+        TextInput({ placeholder: '搜索发行方或账号', text: this.query })
+          .onChange((v: string) => { this.query = v; })
+          .width('92%').height(40).margin({ bottom: 6 })
+      }
+      Row() {
+        Button(this.showCodes ? '隐藏一次性密码' : '显示一次性密码')
+          .fontSize(12).height(32)
+          .onClick(() => { this.showCodes = !this.showCodes; })
+      }.width('100%').padding({ left: 20, right: 16, bottom: 6 })
+
+      if (this.sortMode) {
+        Row() {
+          Text('排序（长按拖动→上下移动）').fontSize(12).fontColor('#8A9099').layoutWeight(1)
+          Button('完成').fontSize(13).height(32).onClick(() => { this.finishSort(); })
+        }.width('100%').padding({ left: 20, right: 16, bottom: 6 })
+        List() {
+          ForEach(this.sortDraft, (it: TotpItem, index: number) => {
+            ListItem() {
+              Row() {
+                Column() {
+                  Text(it.issuer.length > 0 ? it.issuer : '(未命名)').fontSize(16).fontWeight(FontWeight.Medium).fontColor('#182431')
+                  Text(it.account).fontSize(13).fontColor('#5E6670')
+                }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+                Button('↑').width(36).height(36).onClick(() => { this.moveSort(index, -1); })
+                Button('↓').width(36).height(36).margin({ left: 4 }).onClick(() => { this.moveSort(index, 1); })
+              }.width('100%').padding(14).backgroundColor('#FFFFFF').borderRadius(16).margin({ bottom: 8 })
+            }
+          }, (it: TotpItem) => it.id)
+        }.width('100%').layoutWeight(1).padding({ left: 16, right: 16, top: 4 }).backgroundColor('#F1F3F5')
+      } else if (this.items.length === 0) {
         Column() {
           Text('还没有验证码').fontSize(18).fontWeight(FontWeight.Medium).fontColor('#182431')
           Text('扫码或手动输入密钥').fontSize(13).fontColor('#5E6670').margin({ top: 8 })
           Button('手动输入密钥').width(200).margin({ top: 20 }).onClick(() => { this.page = 'add'; })
         }.width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
+      } else if (this.visibleItems().length === 0) {
+        Column() {
+          Text('没有匹配「' + this.query + '」的条目').fontSize(14).fontColor('#5E6670')
+        }.width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
       } else {
         List() {
-          ForEach(this.sortedItems(), (it: TotpItem) => {
+          ForEach(this.visibleItems(), (it: TotpItem) => {
             ListItem() {
               this.itemCard(it)
             }
