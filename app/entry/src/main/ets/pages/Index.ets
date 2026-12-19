@@ -431,9 +431,13 @@ struct Index {
           promptAction.showToast({ message: '没有可导入的条目' });
           return;
         }
+        let skipText = '';
+        for (const sk of dec.skipped) {
+          skipText += '\n跳过 ' + sk.count.toString() + ' 个（' + sk.reason + '）';
+        }
         AlertDialog.show({
           title: '导入转移账户',
-          message: '扫描到 ' + dec.items.length.toString() + ' 个条目，是否导入？',
+          message: '扫描到 ' + dec.items.length.toString() + ' 个条目' + skipText + '，是否导入？',
           primaryButton: { value: '取消', action: () => {} },
           secondaryButton: { value: '导入', action: () => { this.importMigration(dec.items); } },
         });
@@ -957,7 +961,7 @@ struct Index {
     this.l2Unlocked = false;
     this.l2Recovery = '';
     this.vaultId = '';
-    await this.boot();
+    await this.loadVaultData();
     this.page = 'vault';
     promptAction.showToast({ message: '已清空本机数据' });
   }
