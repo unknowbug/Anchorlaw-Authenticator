@@ -1345,11 +1345,11 @@ struct Index {
               .margin({ top: 12 }).enabled(!this.cloudBusy)
               .onClick(() => {
                 if (this.cloudMeta === '云端无备份') {
-                  this.doUpload(false);
+                  this.authThen([userAuth.UserAuthType.PIN], () => { this.doUpload(false); });
                 } else if (this.cloudMeta === '未查询') {
                   this.refreshBackupMeta().then(() => {
                     if (this.cloudMeta === '云端无备份') {
-                      this.doUpload(false);
+                      this.authThen([userAuth.UserAuthType.PIN], () => { this.doUpload(false); });
                     } else {
                       this.openDialog('服务器上已存在备份', '覆盖后旧备份将被替换，且无法找回。是否覆盖？', '覆盖上传', 'upload_overwrite', true);
                     }
@@ -1410,11 +1410,11 @@ struct Index {
     } else if (a === 'clear_local') {
       this.clearLocal();
     } else if (a === 'upload_overwrite') {
-      this.authThen(this.chooseAuthTypes(), () => { this.doUpload(true); });
+      this.authThen([userAuth.UserAuthType.PIN], () => { this.doUpload(true); });
     } else if (a === 'restore_overwrite') {
-      this.authThen(this.chooseAuthTypes(), () => { this.doRestore(); });
+      this.authThen([userAuth.UserAuthType.PIN], () => { this.doRestore(); });
     } else if (a === 'delete_cloud') {
-      this.authThen(this.chooseAuthTypes(), () => { this.doDeleteCloud(); });
+      this.authThen([userAuth.UserAuthType.PIN], () => { this.doDeleteCloud(); });
     } else if (a === 'l2_enable') {
       this.enableL2();
     } else if (a === 'l2_disable') {
