@@ -29,6 +29,64 @@ interface Recent {
   account: string;
 }
 
+@Component
+struct CountdownRing {
+  @Prop @Watch('onPropChange') remaining: number = 0;
+  @Prop total: number = 30;
+  @Prop diameter: number = 26;
+  private settings: RenderingContextSettings = new RenderingContextSettings(true);
+  private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
+
+  onPropChange(): void {
+    this.draw();
+  }
+
+  private draw(): void {
+    const c = this.ctx;
+    const w = this.diameter;
+    const cx = w / 2;
+    const cy = w / 2;
+    const sw = this.diameter >= 100 ? 6 : 2.5;
+    const r = cx - sw;
+    const warn = this.remaining <= 5 && this.remaining > 0;
+    const color = warn ? '#ED6F21' : '#0A59F7';
+    c.clearRect(0, 0, w, w);
+    c.lineWidth = sw;
+    c.strokeStyle = '#DCE7FB';
+    c.beginPath();
+    c.arc(cx, cy, r, 0, Math.PI * 2);
+    c.stroke();
+    const total = this.total > 0 ? this.total : 30;
+    let frac = this.remaining / total;
+    if (frac < 0) frac = 0;
+    if (frac > 1) frac = 1;
+    const elapsed = 1 - frac;
+    const start = -Math.PI / 2 + elapsed * Math.PI * 2;
+    const end = -Math.PI / 2 + Math.PI * 2;
+    c.strokeStyle = color;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.arc(cx, cy, r, start, end);
+    c.stroke();
+  }
+
+  build() {
+    Stack() {
+      Canvas(this.ctx).width(this.diameter).height(this.diameter)
+        .onReady(() => { this.draw(); })
+      Column() {
+        Text(this.remaining.toString())
+          .fontSize(this.diameter >= 100 ? 40 : 10)
+          .fontWeight(this.diameter >= 100 ? FontWeight.Bold : FontWeight.Normal)
+          .fontColor((this.remaining <= 5 && this.remaining > 0) ? '#ED6F21' : '#0A59F7')
+        if (this.diameter >= 100) {
+          Text('秒').fontSize(12).fontColor('#5E6670')
+        }
+      }.justifyContent(FlexAlign.Center)
+    }.width(this.diameter).height(this.diameter)
+  }
+}
+
 @Entry
 @Component
 struct Index {
@@ -429,6 +487,7 @@ struct Index {
     try {
       const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, code);
       await pasteboard.getSystemPasteboard().setData(data);
+      hilog.info(0x0000, 'AAClip', 'copied len=%{public}d', code.length);
       promptAction.showToast({ message: '已复制，30 秒后自动清空' });
       setTimeout(() => { this.clearClipboardIfSame(code); }, 30000);
     } catch (e) {
@@ -439,12 +498,16 @@ struct Index {
   private async clearClipboardIfSame(code: string): Promise<void> {
     try {
       const board = pasteboard.getSystemPasteboard();
-      const data = await board.getData();
-      if (data.getPrimaryText() === code) {
+      // READ_PASTEBOARD 是受限权限，普通应用无法读回内容比对；
+      // 30 秒到后若无数据则跳过，否则清空（best-effort）。
+      const had = board.hasDataSync();
+      hilog.info(0x0000, 'AAClip', '30s timer hadData=%{public}s', had ? 'yes' : 'no');
+      if (had) {
         board.clearDataSync();
+        hilog.info(0x0000, 'AAClip', 'cleared');
       }
     } catch (e) {
-      // ignore
+      hilog.warn(0x0000, 'AAClip', 'clear failed %{public}s', (e as Error).message);
     }
   }
 
@@ -570,6 +633,7 @@ struct Index {
     await this.loadVaultData();
     this.antiPeepEnabled = await this.antiPeep.start((hidden: boolean) => { this.antiPeepHidden = hidden; });
     await this.superPriv.start((on: boolean) => { this.superPrivacyOn = on; });
+    hilog.info(0x0000, 'AASec', 'antiPeep=%{public}s superPrivacy=%{public}s', this.antiPeepEnabled ? 'on' : 'off', this.superPrivacyOn ? 'on' : 'off');
     await this.checkCloudOnUnlock();
   }
 
@@ -771,9 +835,7 @@ struct Index {
             .fontFamily('monospace')
             .fontColor(this.remainingFor(it.id) <= 5 ? '#ED6F21' : '#182431')
           Blank()
-          Progress({ value: this.remainingFor(it.id), total: it.period, type: ProgressType.Ring })
-            .width(26).height(26).color(this.remainingFor(it.id) <= 5 ? '#ED6F21' : '#0A59F7')
-            .backgroundColor('#DCE7FB').style({ strokeWidth: 2.5 })
+          CountdownRing({ remaining: this.remainingFor(it.id), total: it.period, diameter: 26 })
         }.width('100%').padding({ left: 56, right: 8 }).margin({ top: 8 }).alignItems(VerticalAlign.Center)
       }
     }
@@ -911,27 +973,28 @@ struct Index {
   detailView() {
     Column() {
       Row() {
-        Button('‹ 返回').backgroundColor(Color.Transparent).fontColor('#182431')
-          .onClick(() => { this.page = 'vault'; })
-        Blank()
+        Image($r('app.media.ic_back')).width(24).height(24).onClick(() => { this.page = 'vault'; })
         if (this.selectedItem() !== null) {
-          Text(this.selectedItem()!.issuer.length > 0 ? this.selectedItem()!.issuer : '').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431')
+          Text(this.selectedItem()!.issuer.length > 0 ? this.selectedItem()!.issuer : '(未命名)')
+            .fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 }).layoutWeight(1)
+        } else {
+          Blank()
         }
-        Blank()
-        Button('⋯').width(40).height(40).backgroundColor(Color.Transparent).fontColor('#182431')
-          .onClick(() => { this.page = 'itemMore'; })
-      }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
+        Image($r('app.media.ic_more')).width(24).height(24).onClick(() => { this.page = 'itemMore'; })
+      }.width('100%').padding({ left: 16, right: 16, top: 10, bottom: 6 }).height(56).alignItems(VerticalAlign.Center)
 
       if (this.selectedItem() !== null) {
         Column() {
-          Text(this.selectedItem()!.account).fontSize(14).fontColor('#5E6670')
-          Text(this.groupCode(this.codeFor(this.selectedItem()!.id), this.selectedItem()!.digits)).fontSize(54).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ top: 16 })
-          Text('剩余 ' + this.remainingFor(this.selectedItem()!.id).toString() + ' 秒').fontSize(14).fontColor('#5E6670').margin({ top: 8 })
-          Button('复制验证码').width(200).margin({ top: 20 })
+          CountdownRing({ remaining: this.remainingFor(this.selectedItem()!.id), total: this.selectedItem()!.period, diameter: 150 })
+            .margin({ top: 36 })
+
+          Text(this.selectedItem()!.account).fontSize(14).fontColor('#5E6670').margin({ top: 16 })
+          Text(this.groupCode(this.codeFor(this.selectedItem()!.id), this.selectedItem()!.digits))
+            .fontSize(46).fontWeight(FontWeight.Bold).fontColor('#182431')
+            .fontFamily('monospace').margin({ top: 4 })
             .onClick(() => { const it = this.selectedItem(); if (it !== null) { this.copyCode(it); } })
-          Button('单条二维码').width(200).margin({ top: 10 })
-            .onClick(() => { this.showSingleQr(); })
-        }.width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
+          Text('点击复制验证码').fontSize(12).fontColor('#8A9099').margin({ top: 8 })
+        }.width('100%').alignItems(HorizontalAlign.Center)
       }
     }
     .width('100%').height('100%').backgroundColor('#F1F3F5')
@@ -941,19 +1004,25 @@ struct Index {
   itemMoreView() {
     Column() {
       Row() {
-        Button('‹ 返回').backgroundColor(Color.Transparent).fontColor('#182431')
-          .onClick(() => { this.page = 'detail'; })
+        Image($r('app.media.ic_back')).width(24).height(24).onClick(() => { this.page = 'detail'; })
         Text('条目设置').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#182431').margin({ left: 12 })
-      }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
+      }.width('100%').padding({ left: 16, right: 16, top: 10, bottom: 6 }).height(56).alignItems(VerticalAlign.Center)
 
-      Button('删除条目').width('100%').height(56).backgroundColor('#FFFFFF').fontColor('#E84026')
-        .margin({ top: 8 })
+      Column() {
+        Row() {
+          Text('删除条目').fontSize(16).fontColor('#E84026')
+          Blank()
+          Image($r('app.media.ic_chevron')).width(16).height(16)
+        }.width('100%').height(56).padding({ left: 16, right: 16 }).alignItems(VerticalAlign.Center)
         .onClick(() => {
           this.openDialog('删除条目？', '删除后需重新添加或从备份恢复。', '删除', 'delete_item', true);
         })
-      Text('删除后需重新添加，或从备份恢复。').fontSize(12).fontColor('#8A9099').margin({ top: 16 }).width('100%')
+      }.backgroundColor('#FFFFFF').borderRadius(18).margin({ left: 16, right: 16, top: 10 })
+
+      Text('删除后需重新添加，或从备份恢复。').fontSize(12).fontColor('#8A9099').width('100%')
+        .padding({ left: 20, right: 20, top: 12 })
     }
-    .width('100%').height('100%').backgroundColor('#F1F3F5').padding(16)
+    .width('100%').height('100%').backgroundColor('#F1F3F5')
   }
 
   @Builder
