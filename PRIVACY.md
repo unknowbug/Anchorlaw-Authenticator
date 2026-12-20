@@ -35,7 +35,7 @@ AA验证器（Anchorlaw-Authenticator，包名 `com.anchorlaw.authenticator`）�
 
 ## 开源
 
-源代码以 MIT 许可发布。任何问题请通过 GitHub Issue 联系。
+源代码以 MIT Non-Commercial License (MIT-NC) 许可发布（非商业用途免费，商业用途需事先获得书面许可）。任何问题请通过 GitHub Issue 联系。
 
 ## 变更
 

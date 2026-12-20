@@ -84,4 +84,6 @@ bash tools/run-core-tests.sh   # 需要 Node.js；输出 154 passed, 0 failed
 
 ## 许可
 
-[MIT](LICENSE)
+[MIT Non-Commercial License (MIT-NC)](LICENSE)
+
+个人、教育、研究等非商业用途免费；**商业用途（含付费、内购、广告变现等）需事先获得版权持有人书面许可**。本许可不是 OSI 认可的开源许可。
