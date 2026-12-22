@@ -203,4 +203,5 @@ export const EN_DICT: Record<string, string> = {
   "已从系统云备份恢复 {0} 个条目": "Restored {0} entries from system cloud backup",
   "恢复失败：{0}": "Restore failed: {0}",
   "第 {0} / {1} 个二维码 · 共 {2} 个条目": "QR {0} / {1} · {2} entries",
+  "只在你点击「写入系统云备份」后把 L2 加密的容器写入应用云备份目录，由系统云备份随设备数据上传到你的华为账号云空间；容器用隐私口令加密，华为云空间侧无法解密。": "Only when you tap \"Write system cloud backup\" is the L2-encrypted container written to the app cloud backup directory, and then uploaded with device data by the system cloud backup to your HUAWEI ID cloud space. The container is encrypted with your privacy passphrase; Huawei Cloud cannot decrypt it.",
 };
