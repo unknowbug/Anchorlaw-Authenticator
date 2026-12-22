@@ -6,6 +6,8 @@
 
 ![Vault](design/exports/02_Vault.png)
 
+支持语言：中文（简体）/ English（跟随系统语言）。
+
 ## 功能
 
 - **TOTP 引擎**：Base32 密钥、HOTP 动态截断、SHA1 / SHA256 / SHA512、6 / 8 位、周期 15–120 秒（默认 30）

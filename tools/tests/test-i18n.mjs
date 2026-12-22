@@ -1,0 +1,10 @@
+import { EN_DICT } from './i18n-dict.ts';
+let pass = 0, fail = 0;
+const eq = (n, g, w) => { if (g === w) pass++; else { fail++; console.error('FAIL', n, g, w); } };
+eq('codes', EN_DICT['验证码'], 'Codes');
+eq('settings', EN_DICT['设置'], 'Settings');
+eq('template has placeholders', (EN_DICT['第 {0} / {1} 个二维码 · 共 {2} 个条目'] || '').includes('{0}'), true);
+eq('size >= 200', Object.keys(EN_DICT).length >= 200, true);
+eq('no CJK in english for codes', /[\u4e00-\u9fff]/.test(EN_DICT['验证码']), false);
+console.log(`i18n dict tests: ${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

@@ -139,3 +139,11 @@
 - 删除：`service/cloud-http.ets`、`service/cloud-transport.ets`、`service/huawei-account.ets`；Index 中的 Account Kit 登录/退出/脱敏 openid、`doUpload/doRestore/doDeleteCloud/refreshBackupMeta/checkCloudOnUnlock/unlockCloudL2*`、`cloudAuthTypes/DEV_CLOUD_AUTH_ALL`、`cloudBusy`；AppSettings 的 `lastAccountOpenid/lastBackupAt/cloudCheckDone`；`VaultStore.getOrCreateDevOpenid/getApiBase`；`module.json5` 的 `client_id` metadata。
 - 保留：系统云空间备份（`EntryBackupAbility` + `backup_config.json` includes `files/cloudbackup/`）、`BackupController`（仅 buildCloudSpaceContainer / unlockL2FromContainer / restoreFromContainer）、`cloud-space.ts` 文件读写、L2 隐私口令全功能（启用/解锁/恢复码/修改/关闭/退避，D46 的仅 PIN 规则随云端操作删除而失效）、迁移二维码、其他本机功能。
 - 备份页只保留「系统云备份（华为云空间）」区：写入系统云备份 / 从系统云备份恢复；设置页移除「华为账号」行。
+
+
+## Round 41：英文适配（i18n）
+
+- 新增 `core/i18n.ts`：`initI18n()` 读取系统语言（`@kit.LocalizationKit` `i18n.System.getSystemLanguage()`），`t(zh, ...args)` 按语言返回中文或英文，支持 `{0}` 占位；
+- 新增 `core/i18n-dict.ts`：190+ 条中→英对照（键为中文原文）；Index.ets 中全部中文字面量改为 `t(...)`，动态拼接改为模板占位；
+- 资源目录 `resources/en_US/element/string.json` 与 `AppScope/resources/en_US/element/string.json`：英文应用名 `AA Authenticator`；
+- `aboutToAppear` 中初始化 i18n；新增 `tools/tests/test-i18n.mjs`（字典与占位校验）。
