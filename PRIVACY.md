@@ -27,7 +27,6 @@ AA验证器（Anchorlaw-Authenticator，包名 `com.anchorlaw.authenticator`）�
 |---|---|
 | `ohos.permission.ACCESS_BIOMETRIC` | 解锁应用时的系统身份认证（人脸/指纹/PIN） |
 | `ohos.permission.PRIVACY_WINDOW` | 窗口隐私模式，禁止截屏/录屏 |
-| `ohos.permission.INTERNET`、`ohos.permission.GET_NETWORK_INFO` | 系统能力声明（应用不直接联网上传数据） |
 
 ## 广告与付费
 

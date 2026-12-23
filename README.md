@@ -75,7 +75,6 @@ bash tools/run-core-tests.sh   # 需要 Node.js；输出 154 passed, 0 failed
 |---|---|
 | `ohos.permission.ACCESS_BIOMETRIC` | 门控的系统身份认证（人脸/指纹/PIN） |
 | `ohos.permission.PRIVACY_WINDOW` | 窗口隐私模式，禁止截屏/录屏 |
-| `ohos.permission.INTERNET` / `GET_NETWORK_INFO` | 系统能力声明（应用不直接联网上传任何数据） |
 
 ## 已知限制
 

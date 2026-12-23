@@ -1558,7 +1558,7 @@ struct Index {
           Text(t('系统云备份（华为云空间）')).fontSize(14).fontWeight(FontWeight.Medium).fontColor('#182431')
           Text(t('只在你点击「写入系统云备份」后把 L2 加密的容器写入应用云备份目录，由系统云备份随设备数据上传到你的华为账号云空间；容器用隐私口令加密，华为云空间侧无法解密。')).fontSize(12).fontColor('#5E6670').margin({ bottom: 12 })
           Text(t('权限')).fontSize(14).fontWeight(FontWeight.Medium).fontColor('#182431')
-          Text(t('PRIVACY_WINDOW（防截屏）；INTERNET / GET_NETWORK_INFO（云备份）。不使用相机权限，扫码由系统扫码界面完成。')).fontSize(12).fontColor('#5E6670').margin({ bottom: 12 })
+          Text(t('PRIVACY_WINDOW（防截屏）；ACCESS_BIOMETRIC（身份认证）。不使用相机权限；不申请网络权限，应用不联网上传任何数据；扫码由系统扫码界面完成。')).fontSize(12).fontColor('#5E6670').margin({ bottom: 12 })
           Text(t('剪贴板')).fontSize(14).fontWeight(FontWeight.Medium).fontColor('#182431')
           Text(t('复制验证码 30 秒后自动清空剪贴板（best effort）；不写日志。')).fontSize(12).fontColor('#5E6670')
         }.width('100%').alignItems(HorizontalAlign.Start).padding(16)
