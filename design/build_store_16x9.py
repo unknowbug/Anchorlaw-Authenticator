@@ -33,39 +33,6 @@ SLIDES = [
      'QR transfer\nStandard otpauth format', '10 entries per QR, automatic batching\nPlaintext secret in QR — invalid on leaving'),
 ]
 
-# 迁移二维码示意：用 App 自己的 encodeMigrationPayload/buildMigrationUris 生成的
-# 演示数据（5 条 GitHub/AWS/Notion/Slack/Figma 示例条目，密钥为随机演示字节）。
-# 设计画板里 16_Transfer_QR 的二维码是 qr_pseudo() 画的伪码，扫不出内容；
-# 出图时用 qrencode 渲染这份真实 payload 覆盖上去，保证商店截图上的二维码可扫描。
-DEMO_MIGRATION_URI = (
-'otpauth-migration://offline?data=Ci0KCgEOGyg1Qk9caXYSD0dpdEh1YjptZUB4LmNvbRoGR2l0SHViIAEoATACOAAKJwoKCBUiLzxJVmNwfRIMQVdTOm1lQHguY29tGgNBV1MgASgBMAI4AAotCgoPHCk2Q1BdaneEEg9Ob3Rpb246bWVAeC5jb20aBk5vdGlvbiABKAEwAjgACisKChYjMD1KV2RxfosSDlNsYWNrOm1lQHguY29tGgVTbGFjayABKAEwAjgACisKCh0qN0RRXmt4hZISDkZpZ21hOm1lQHguY29tGgVGaWdtYSABKAEwAjgAEAEYASAAKPis0ZEB'
-)
-
-QR_BOX = {'16_Transfer_QR': (80, 184, 200)}  # 画板坐标（360x800）里的二维码区域
-BOARD_QR_POS = {'16_Transfer_QR': (80, 184, 200)}
-
-def real_qr_png(size_px, modules_hint=None):
-    import subprocess, tempfile, os
-    tmp = tempfile.mkdtemp()
-    out = os.path.join(tmp, 'qr.png')
-    subprocess.run(['qrencode', '-t', 'PNG', '-l', 'M', '-s', '1', '-m', '0', '-o', out, DEMO_MIGRATION_URI], check=True)
-    qr = Image.open(out).convert('RGB')
-    return qr
-
-def paste_real_qr(base, box_x, box_y, box_size):
-    qr = real_qr_png(box_size)
-    n = qr.width
-    # 整数倍放大，保持模块边缘锐利
-    scale = max(1, box_size // n)
-    side = n * scale
-    big = qr.resize((side, side), Image.NEAREST)
-    ox = box_x + (box_size - side) // 2
-    oy = box_y + (box_size - side) // 2
-    d = ImageDraw.Draw(base)
-    d.rectangle([ox - 1, oy - 1, ox + side, oy + side], fill=(255, 255, 255))
-    base.paste(big, (ox, oy))
-
-
 def font(path, size):
     return ImageFont.truetype(path, size)
 
@@ -145,27 +112,10 @@ def slide(src_name, zt, zs, et, es, lang):
     base.paste(shot, (px, py), mask)
     d2 = ImageDraw.Draw(base)
     d2.rounded_rectangle([px, py, px + pw - 1, py + ph - 1], radius=44, outline=(225, 230, 238), width=2)
-    if src_name in QR_BOX:
-        bx, by, bs = QR_BOX[src_name]
-        k = ph / 800.0
-        paste_real_qr(base, px + int(round(bx * k)), py + int(round(by * k)), int(round(bs * k)))
     out = OUT / f'{src_name}_{lang}.png'
     base.save(out)
     print(out)
 
-# 竖版（1080x2400）迁移截图同样换成真实可扫二维码
-def rebuild_portrait_transfer():
-    src = SRC / '16_Transfer_QR.png'
-    im = Image.open(src).convert('RGB').resize((1080, 2400), Image.LANCZOS)
-    bx, by, bs = QR_BOX['16_Transfer_QR']
-    k = 2400 / 800.0
-    paste_real_qr(im, int(round(bx * k)), int(round(by * k)), int(round(bs * k)))
-    p = ROOT / 'store' / 'screenshots' / '16_Transfer_QR.png'
-    im.save(p)
-    print(p)
-
-if __name__ == '__main__':
-    for src, zt, zs, et, es in SLIDES:
-        slide(src, zt, zs, et, es, 'zh')
-        slide(src, zt, zs, et, es, 'en')
-    rebuild_portrait_transfer()
+for src, zt, zs, et, es in SLIDES:
+    slide(src, zt, zs, et, es, 'zh')
+    slide(src, zt, zs, et, es, 'en')
