@@ -59,6 +59,7 @@ store/icon-1024.png
 
 - 应用包名已建（App ID 6917624900572650648）
 - 发布证书 `AA验证器.cer` + 发布 Profile `AA验证器发布Release.p7b` 已就绪
-- 发布签名包：`~/Downloads/AA验证器-1.0.0-release-signed.hap`（332,405 字节，verify-app 通过）
+- 发布签名包（**AGC 上传用 .app**）：`~/Downloads/AA验证器-1.0.0-release-signed.app`（内部 entry-default.hap 与 .app 容器均已用发布证书/Profile 签名，两级 verify-app 通过；由 `tools/build-release-app.sh` 生成）
+- 安装/云测试用签名 HAP：`~/Downloads/AA验证器-1.0.0-release-signed.hap`（332,405 字节）
 - 在 AGC「应用上架」上传软件包并提交审核
 - 中国大陆上架需要：APP 备案（工信部）、实名认证开发者账号、隐私政策 URL、应用分类与分级、截图/图标
