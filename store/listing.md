@@ -47,6 +47,8 @@ https://github.com/unknowbug/Anchorlaw-Authenticator/blob/master/PRIVACY.md
 
 生成脚本：`design/build_store_16x9.py`（源图 `design/exports/*.png`，360×800 设计画板放大排版，非真机截图）。
 
+> 截图里的迁移二维码是**装饰性伪码**（设计画板 `qr_pseudo()` 随机点阵，无任何编码内容，扫描无结果），属有意为之；真实迁移二维码只在 App 运行时的「转移账户」页内生成。
+
 **竖版（1080×2400）— `store/screenshots/`**：`01_Gate.png`、`02_Vault.png`、`04_Detail.png`、`07_ManualAdd.png`、`09_L2_Setup.png`、`16_Transfer_QR.png`
 
 ## 图标
