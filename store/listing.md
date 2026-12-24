@@ -47,6 +47,8 @@ https://github.com/unknowbug/Anchorlaw-Authenticator/blob/master/PRIVACY.md
 
 生成脚本：`design/build_store_16x9.py`（源图 `design/exports/*.png`，360×800 设计画板放大排版，非真机截图）。
 
+> 迁移页的二维码示意：设计画板里是 `qr_pseudo()` 画的伪码（扫不出内容）。出图脚本会把 App 自身编码器生成的演示 payload（5 条示例条目，随机演示密钥）用 qrencode 渲染后覆盖上去，因此成图里的二维码可被扫描，解出 `otpauth-migration://offline?data=…`，且与画板上「第 1/1 个二维码 · 共 5 个条目」一致。演示密钥不对应任何真实账号。
+
 **竖版（1080×2400）— `store/screenshots/`**：`01_Gate.png`、`02_Vault.png`、`04_Detail.png`、`07_ManualAdd.png`、`09_L2_Setup.png`、`16_Transfer_QR.png`
 
 ## 图标
