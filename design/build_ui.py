@@ -331,7 +331,7 @@ def screen_gate(p):
     # lock glyph
     ch += [E(W / 2 - 48, 196, 96, 96, fill=p["brand_tint"])]
     ch += icon_lock(W / 2 - 28, 214, p["brand"], 56)
-    ch.append(T(0, 330, "AA验证器", 26, p["t1"], weight=FONT_BOLD, w=W, align="center"))
+    ch.append(T(0, 330, "锚点验证器", 26, p["t1"], weight=FONT_BOLD, w=W, align="center"))
     ch.append(T(0, 374, "需要验证身份后才能查看验证码", 15, p["t2"], w=W, align="center"))
     ch.append(R(40, 450, 280, 48, p["brand"], r=24))
     ch.append(T(40, 463, "验证身份", 17, p["on_brand"], weight=FONT_SEMI, w=280, align="center"))
@@ -882,7 +882,7 @@ def screen_about(p):
     ch.append(E(W / 2 - 44, 124, 88, 88, fill=p["brand_tint"]))
     ch += icon_key(W / 2 - 20, 148, p["brand"], 40)
     ch.append(T(0, 236, "Anchorlaw-Authenticator", 17, p["t1"], weight=FONT_SEMI, w=W, align="center"))
-    ch.append(T(0, 264, "AA验证器 · 1.0.0 (1)", 12, p["t2"], w=W, align="center"))
+    ch.append(T(0, 264, "锚点验证器 · 1.0.1 (1)", 12, p["t2"], w=W, align="center"))
     y = 312
     ch.append(R(16, y, W - 32, 3 * 56, p["surface"], r=18))
     rows = ["隐私政策", "导出留痕", "开源许可"]
