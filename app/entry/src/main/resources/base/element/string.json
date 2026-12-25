@@ -1,7 +1,7 @@
 {
   "string": [
-    { "name": "module_desc", "value": "守钥验证器主模块" },
-    { "name": "EntryAbility_desc", "value": "守钥验证器" },
-    { "name": "EntryAbility_label", "value": "守钥验证器" }
+    { "name": "module_desc", "value": "锚点验证器主模块" },
+    { "name": "EntryAbility_desc", "value": "锚点验证器" },
+    { "name": "EntryAbility_label", "value": "锚点验证器" }
   ]
 }

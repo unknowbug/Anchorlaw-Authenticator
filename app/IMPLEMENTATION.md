@@ -151,7 +151,7 @@
 
 ## Round 45：应用更名 + 1.0.1（审核驳回“应用名称为广义归纳类词汇”）
 
-- 应用中文名：AA验证器 → **守钥验证器**；英文名：AA Authenticator → **ShouYue Authenticator**（AppScope/entry 的 string.json、Gate 标题、关于页、i18n 字典、README/PRIVACY/listing 同步）
+- 应用中文名：AA验证器 → **锚点验证器**；英文名：AA Authenticator → **Anchorlaw Authenticator**（AppScope/entry 的 string.json、Gate 标题、关于页、i18n 字典、README/PRIVACY/listing 同步）
 - 版本：versionName 1.0.0 → **1.0.1**，versionCode 1000000 → **1000001**（同一 versionCode 不可重复上传）
-- 商店截图：16:9 与竖版门控图的画板旧名「AA验证器」重绘为「守钥验证器」，徽标同步（`design/build_store_16x9.py`）
+- 商店截图：16:9 与竖版门控图的画板旧名「AA验证器」重绘为「锚点验证器」，徽标同步（`design/build_store_16x9.py`）
 - 包名 `com.anchorlaw.authenticator` 不变；发布签名与 `.app` 打包流程见 `tools/build-release-app.sh`

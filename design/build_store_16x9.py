@@ -36,8 +36,8 @@ SLIDES = [
 def font(path, size):
     return ImageFont.truetype(path, size)
 
-APP_NAME_ZH = '守钥验证器'
-APP_NAME_EN = 'ShouYue Authenticator'
+APP_NAME_ZH = '锚点验证器'
+APP_NAME_EN = 'Anchorlaw Authenticator'
 
 
 def patch_gate_board(im):
@@ -87,7 +87,7 @@ def slide(src_name, zt, zs, et, es, lang):
     d = ImageDraw.Draw(base)
     # brand chip
     f_chip = font(FONT_BOLD, 30)
-    chip = '守钥验证器' if lang == 'zh' else 'ShouYue Authenticator'
+    chip = '锚点验证器' if lang == 'zh' else 'Anchorlaw Authenticator'
     tw = d.textlength(chip, font=f_chip)
     d.rounded_rectangle([120, 96, 120 + tw + 56, 152], radius=28, fill=BRAND)
     d.text((148, 108), chip, font=f_chip, fill='white')

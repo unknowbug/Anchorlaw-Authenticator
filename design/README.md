@@ -1,6 +1,6 @@
 # UI 设计稿 v0.25（FigCraft）
 
-产品英文名：**Anchorlaw-Authenticator**（中文名「守钥验证器」）。主界面沿用微软验证器的卡片列表骨架，配色为项目 token（鸿蒙蓝 #0A59F7）。
+产品英文名：**Anchorlaw-Authenticator**（中文名「锚点验证器」）。主界面沿用微软验证器的卡片列表骨架，配色为项目 token（鸿蒙蓝 #0A59F7）。
 
 ## 文件
 

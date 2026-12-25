@@ -1,4 +1,4 @@
-# 守钥验证器（Anchorlaw-Authenticator）
+# 锚点验证器（Anchorlaw-Authenticator）
 
 **开源 · 全免费 · 无广告** 的 HarmonyOS TOTP 双因素验证器。
 
