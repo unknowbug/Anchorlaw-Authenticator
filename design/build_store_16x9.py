@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'design' / 'exports'
+EN_SRC = ROOT / 'design' / 'exports-en'
 OUT = ROOT / 'store' / 'screenshots-16x9'
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -28,7 +29,7 @@ SLIDES = [
     ('07_ManualAdd', '手动输入密钥\n标准 TOTP', 'SHA1 / SHA256 / SHA512 · 6/8 位\n周期 15-120 秒，兼容所有主流验证器',
      'Enter a secret manually\nStandard TOTP', 'SHA1 / SHA256 / SHA512 · 6 or 8 digits\nPeriod 15-120 s — works with major apps'),
     ('09_L2_Setup', '隐私口令（L2）\n保护你的云备份', '云备份容器用隐私口令再加密一层\n华为云空间侧无法解密；恢复码可代替口令',
-     'Privacy passphrase (L2)\nprotects your backup', 'Backup container gets an extra passphrase layer\nHuawei Cloud cannot decrypt it; recovery code works as backup'),
+     'Privacy passphrase (L2)\nprotects your backup', 'Backup container gets an extra passphrase layer\nHuawei Cloud cannot decrypt; recovery code as fallback'),
     ('16_Transfer_QR', '二维码迁移\n标准 otpauth 格式', '每码 10 个条目、自动分批\n二维码含明文密钥，离开本页立即失效',
      'QR transfer\nStandard otpauth format', '10 entries per QR, automatic batching\nPlaintext secret in QR — invalid on leaving'),
 ]
@@ -110,8 +111,9 @@ def slide(src_name, zt, zs, et, es, lang):
     d.text((120, H - 120), bottom, font=f_bottom, fill=BRAND)
 
     # phone screenshot
-    shot = Image.open(SRC / f'{src_name}.png').convert('RGB')
-    if src_name == '01_Gate':
+    shot_path = (EN_SRC if lang == 'en' else SRC) / f'{src_name}.png'
+    shot = Image.open(shot_path).convert('RGB')
+    if lang == 'zh' and src_name == '01_Gate':
         shot = patch_gate_board(shot)
     ph = 900
     pw = int(shot.width * ph / shot.height)
