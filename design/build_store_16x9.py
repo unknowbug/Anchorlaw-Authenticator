@@ -36,6 +36,21 @@ SLIDES = [
 def font(path, size):
     return ImageFont.truetype(path, size)
 
+APP_NAME_ZH = '守钥验证器'
+APP_NAME_EN = 'ShouYue Authenticator'
+
+
+def patch_gate_board(im):
+    """设计画板 01_Gate 里印的旧应用名是「AA验证器」，换成新名称（按背景色重绘文字）。"""
+    d = ImageDraw.Draw(im)
+    bg = im.getpixel((5, 340))
+    d.rectangle([115, 333, 245, 367], fill=bg)
+    f = font(FONT_BOLD, 26)
+    tw = d.textlength(APP_NAME_ZH, font=f)
+    d.text((180 - tw / 2, 337), APP_NAME_ZH, font=f, fill=(24, 36, 49))
+    return im
+
+
 def gradient_bg():
     img = Image.new('RGB', (W, H), '#F4F7FC')
     d = ImageDraw.Draw(img)
@@ -72,7 +87,7 @@ def slide(src_name, zt, zs, et, es, lang):
     d = ImageDraw.Draw(base)
     # brand chip
     f_chip = font(FONT_BOLD, 30)
-    chip = 'AA验证器' if lang == 'zh' else 'AA Authenticator'
+    chip = '守钥验证器' if lang == 'zh' else 'ShouYue Authenticator'
     tw = d.textlength(chip, font=f_chip)
     d.rounded_rectangle([120, 96, 120 + tw + 56, 152], radius=28, fill=BRAND)
     d.text((148, 108), chip, font=f_chip, fill='white')
@@ -96,6 +111,8 @@ def slide(src_name, zt, zs, et, es, lang):
 
     # phone screenshot
     shot = Image.open(SRC / f'{src_name}.png').convert('RGB')
+    if src_name == '01_Gate':
+        shot = patch_gate_board(shot)
     ph = 900
     pw = int(shot.width * ph / shot.height)
     shot = shot.resize((pw, ph), Image.LANCZOS)
@@ -119,3 +136,8 @@ def slide(src_name, zt, zs, et, es, lang):
 for src, zt, zs, et, es in SLIDES:
     slide(src, zt, zs, et, es, 'zh')
     slide(src, zt, zs, et, es, 'en')
+
+# 竖版门控截图（store/screenshots/01_Gate.png）也重绘应用名
+_g = patch_gate_board(Image.open(SRC / '01_Gate.png').convert('RGB')).resize((1080, 2400), Image.LANCZOS)
+_g.save(ROOT / 'store' / 'screenshots' / '01_Gate.png')
+print('portrait gate renamed')

@@ -793,7 +793,7 @@ struct Index {
         Circle().width(96).height(96).fill('#E7F0FF')
         Image($r('app.media.ic_lock_gate')).width(56).height(56)
       }
-      Text(t('AA验证器')).fontSize(26).fontWeight(FontWeight.Bold).fontColor('#182431').margin({ top: 38 })
+      Text(t('守钥验证器')).fontSize(26).fontWeight(FontWeight.Bold).fontColor('#182431').margin({ top: 38 })
       Text(t('需要验证身份后才能查看验证码')).fontSize(15).fontColor('#5E6670').margin({ top: 8 })
       Button(this.gateBusy ? t('验证中…') : t('验证身份'))
         .width(280).height(48).margin({ top: 56 }).fontSize(17).fontWeight(FontWeight.Medium)
@@ -1338,7 +1338,7 @@ struct Index {
 
           Text(t('其他')).fontSize(13).fontColor('#8A9099').width('100%').padding({ left: 20, top: 18, bottom: 6 })
           Column() {
-            this.settingsRow(t('关于验证器'), '1.0.0 (1)', () => { this.page = 'about'; })
+            this.settingsRow(t('关于验证器'), '1.0.1 (1)', () => { this.page = 'about'; })
             Divider().color('#E5E7EA').margin({ left: 16, right: 16 })
             this.settingsRow(t('隐私政策'), '', () => { this.page = 'about'; })
           }.backgroundColor('#FFFFFF').borderRadius(18).margin({ left: 16, right: 16 })
@@ -1551,8 +1551,8 @@ struct Index {
       }.width('100%').padding({ left: 8, right: 8, top: 8 }).height(64).alignItems(VerticalAlign.Center)
       Scroll() {
         Column() {
-          Text(t('AA验证器 · Anchorlaw-Authenticator')).fontSize(17).fontWeight(FontWeight.Medium).fontColor('#182431')
-          Text(t('版本 1.0.0')).fontSize(12).fontColor('#8A9099').margin({ top: 4, bottom: 16 })
+          Text(t('守钥验证器 · Anchorlaw-Authenticator')).fontSize(17).fontWeight(FontWeight.Medium).fontColor('#182431')
+          Text(t('版本 1.0.1')).fontSize(12).fontColor('#8A9099').margin({ top: 4, bottom: 16 })
           Text(t('本机数据')).fontSize(14).fontWeight(FontWeight.Medium).fontColor('#182431')
           Text(t('验证码密钥加密保存在本机；不收集使用行为分析，不做广告追踪。')).fontSize(12).fontColor('#5E6670').margin({ bottom: 12 })
           Text(t('系统云备份（华为云空间）')).fontSize(14).fontWeight(FontWeight.Medium).fontColor('#182431')

@@ -147,3 +147,11 @@
 - 新增 `core/i18n-dict.ts`：190+ 条中→英对照（键为中文原文）；Index.ets 中全部中文字面量改为 `t(...)`，动态拼接改为模板占位；
 - 资源目录 `resources/en_US/element/string.json` 与 `AppScope/resources/en_US/element/string.json`：英文应用名 `AA Authenticator`；
 - `aboutToAppear` 中初始化 i18n；新增 `tools/tests/test-i18n.mjs`（字典与占位校验）。
+
+
+## Round 45：应用更名 + 1.0.1（审核驳回“应用名称为广义归纳类词汇”）
+
+- 应用中文名：AA验证器 → **守钥验证器**；英文名：AA Authenticator → **ShouYue Authenticator**（AppScope/entry 的 string.json、Gate 标题、关于页、i18n 字典、README/PRIVACY/listing 同步）
+- 版本：versionName 1.0.0 → **1.0.1**，versionCode 1000000 → **1000001**（同一 versionCode 不可重复上传）
+- 商店截图：16:9 与竖版门控图的画板旧名「AA验证器」重绘为「守钥验证器」，徽标同步（`design/build_store_16x9.py`）
+- 包名 `com.anchorlaw.authenticator` 不变；发布签名与 `.app` 打包流程见 `tools/build-release-app.sh`

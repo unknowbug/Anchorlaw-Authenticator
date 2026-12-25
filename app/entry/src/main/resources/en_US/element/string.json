@@ -1,7 +1,7 @@
 {
   "string": [
-    { "name": "module_desc", "value": "AA Authenticator main module" },
-    { "name": "EntryAbility_desc", "value": "AA Authenticator" },
-    { "name": "EntryAbility_label", "value": "AA Authenticator" }
+    { "name": "module_desc", "value": "ShouYue Authenticator main module" },
+    { "name": "EntryAbility_desc", "value": "ShouYue Authenticator" },
+    { "name": "EntryAbility_label", "value": "ShouYue Authenticator" }
   ]
 }

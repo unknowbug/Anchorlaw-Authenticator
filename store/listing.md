@@ -1,10 +1,10 @@
-# AA验证器 — 应用市场上架素材
+# 守钥验证器 — 应用市场上架素材
 
 ## 基本信息
 
-- 应用名称：AA验证器
+- 应用名称：守钥验证器
 - 包名：com.anchorlaw.authenticator
-- 版本：1.0.0 (versionCode 1000000)
+- 版本：1.0.1 (versionCode 1000001)
 - 类别：工具 > 效率（或 实用工具）
 - 简介（一句话）：开源 · 全免费 · 无广告的 HarmonyOS TOTP 双因素验证器
 
@@ -14,7 +14,7 @@
 
 ## 详细描述
 
-AA验证器是一个开源、全免费、无广告的 TOTP 双因素验证器。
+守钥验证器是一个开源、全免费、无广告的 TOTP 双因素验证器。
 
 • 纯本机运行：验证码密钥经 AES-256-GCM 加密保存，密钥由设备 HUKS 保护；不联网、不收集任何数据、无第三方 SDK、无广告、无内购。
 • 系统门控：每次进入需人脸/指纹/PIN 认证；退到后台自动锁定。
@@ -24,9 +24,9 @@ AA验证器是一个开源、全免费、无广告的 TOTP 双因素验证器。
 • 隐私保护：禁止截屏/录屏、防窥保护（系统级）、复制验证码 30 秒后自动清空剪贴板。
 • 完全开源（MIT-NC 非商业许可），欢迎审查代码。
 
-## 更新说明（1.0.0）
+## 更新说明（1.0.1）
 
-首个版本。
+首个版本：开源、全免费、无广告的鸿蒙 TOTP 验证器。
 
 ## 隐私政策
 
@@ -58,8 +58,8 @@ store/icon-1024.png
 ## 待办（需在 AGC 完成）
 
 - 应用包名已建（App ID 6917624900572650648）
-- 发布证书 `AA验证器.cer` + 发布 Profile `AA验证器发布Release.p7b` 已就绪
-- 发布签名包（**AGC 上传用 .app**）：`~/Downloads/AA验证器-1.0.0-release-signed.app`（内部 entry-default.hap 与 .app 容器均已用发布证书/Profile 签名，两级 verify-app 通过；由 `tools/build-release-app.sh` 生成）
-- 安装/云测试用签名 HAP：`~/Downloads/AA验证器-1.0.0-release-signed.hap`（332,405 字节）
+- 发布证书 `守钥验证器.cer` + 发布 Profile `守钥验证器发布Release.p7b` 已就绪
+- 发布签名包（**AGC 上传用 .app**）：`~/Downloads/守钥验证器-1.0.1-release-signed.app`（内部 entry-default.hap 与 .app 容器均已用发布证书/Profile 签名，两级 verify-app 通过；由 `tools/build-release-app.sh` 生成）
+- 安装/云测试用签名 HAP：`~/Downloads/守钥验证器-1.0.1-release-signed.hap`（332,405 字节）
 - 在 AGC「应用上架」上传软件包并提交审核
 - 中国大陆上架需要：APP 备案（工信部）、实名认证开发者账号、隐私政策 URL、应用分类与分级、截图/图标

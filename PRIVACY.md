@@ -1,8 +1,8 @@
-# AA验证器 隐私政策
+# 守钥验证器 隐私政策
 
 更新日期：2026-12-24
 
-AA验证器（Anchorlaw-Authenticator，包名 `com.anchorlaw.authenticator`）是开源、全免费、无广告的 TOTP 双因素验证器。
+守钥验证器（Anchorlaw-Authenticator，包名 `com.anchorlaw.authenticator`）是开源、全免费、无广告的 TOTP 双因素验证器。
 
 ## 我们收集什么
 
@@ -42,7 +42,7 @@ AA验证器（Anchorlaw-Authenticator，包名 `com.anchorlaw.authenticator`）�
 
 ## 儿童隐私保护声明
 
-AA验证器（包名 `com.anchorlaw.authenticator`）是一款纯本机运行的 TOTP 双因素验证器，**不面向未满 14 周岁的儿童**，也不会在明知的情况下收集、保存或使用儿童的个人信息。
+守钥验证器（包名 `com.anchorlaw.authenticator`）是一款纯本机运行的 TOTP 双因素验证器，**不面向未满 14 周岁的儿童**，也不会在明知的情况下收集、保存或使用儿童的个人信息。
 
 1. **不收集信息**：应用无网络权限、无服务器、无账号体系，不收集任何个人信息（包括儿童个人信息）；不包含广告、统计、社交、内容发布、支付功能。
 2. **本机数据**：验证码条目由使用者本人添加，仅以 AES-256-GCM 加密保存在本机、密钥由设备 HUKS 包裹，不上传、不共享。
